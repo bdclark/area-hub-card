@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+._*
+
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# Local environment settings
+.env.local
+.env.*.local
