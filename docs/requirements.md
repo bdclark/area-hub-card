@@ -381,7 +381,7 @@ The artifact name and `dist/` location follow HACS dashboard-plugin conventions 
 
 ## Implementation guidance
 
-TypeScript and Lit are the intended implementation starting point, with `ha-nunjucks` for AH-13's style-value templates. Choose the build tool, test runner, and any commit hooks when the first implementation slice is planned. Configure ESLint and Prettier to satisfy the version 1 quality gates above. Tests should cover behavior with meaningful edge cases, especially sensor aggregation, missing data, and templated-style fallbacks; no numeric coverage target is required for version 1.
+TypeScript and Lit are the implementation starting point, with Vite building the single JavaScript module and Vitest running tests. Add `ha-nunjucks` when implementing AH-13's style-value templates. ESLint and Prettier must satisfy the version 1 quality gates above. Tests should cover behavior with meaningful edge cases, especially sensor aggregation, missing data, and templated-style fallbacks; no numeric coverage target is required for version 1.
 
 Start with a small feature-hosting prototype against a fresh Home Assistant dashboard load before building the rest of the card around the host. Verify default and explicit Area Controls, a `custom:service-call` button with an explicit area entity, two feature rows, state updates, tap isolation, Bottom and Inline placement, unknown and inapplicable types, and editor round-tripping. Reserve the badge position while building the icon layout, then implement alert selection after the core card and feature-hosting prototype but before the version 1 release.
 
