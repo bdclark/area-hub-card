@@ -152,3 +152,51 @@ views:
               - light.harness_light
               - switch.harness_switch
               - input_boolean.harness_switch
+  - title: Actions
+    path: actions
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Nothing
+            sensor_classes: []
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Body navigation
+            sensor_classes: []
+            tap_action:
+              action: navigate
+              navigation_path: /area-hub-lab/area-identity
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Icon URL
+            sensor_classes: []
+            icon_tap_action:
+              action: url
+              url_path: https://www.home-assistant.io/
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Two actions
+            sensor_classes: []
+            tap_action:
+              action: navigate
+              navigation_path: /area-hub-lab/area-identity
+            icon_tap_action:
+              action: perform-action
+              perform_action: light.toggle
+              data:
+                transition: 1
+              target:
+                entity_id: light.harness_light
+            features:
+              - type: area-controls
+          - type: entities
+            title: Action target
+            entities:
+              - light.harness_light

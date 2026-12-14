@@ -1,6 +1,9 @@
 export type FeaturePosition = "bottom" | "inline";
 export type IconStateSource = "area_lighting" | "entity" | "none";
 export type IconPresentation = "plain" | "tinted";
+export type TapAction = Record<string, unknown> & {
+  action: "none" | "navigate" | "url" | "perform-action";
+};
 
 const iconColorNames = new Set([
   "primary",
@@ -43,7 +46,8 @@ export interface AreaHubConfig {
   features?: unknown[];
   features_position?: FeaturePosition;
   exclude_entities?: string[];
-  tap_action?: Record<string, unknown> & { action: string };
+  tap_action?: TapAction;
+  icon_tap_action?: TapAction;
   [key: string]: unknown;
 }
 
@@ -137,14 +141,59 @@ export function parseConfig(value: unknown): AreaHubConfig {
       "Area Hub Card: exclude_entities must be a list of entity IDs",
     );
   }
-  if (
-    "tap_action" in value &&
-    (!isRecord(value.tap_action) ||
+  for (const field of ["tap_action", "icon_tap_action"] as const) {
+    if (!(field in value)) continue;
+    const action = value[field];
+    if (
+      !isRecord(action) ||
       !["none", "navigate", "url", "perform-action"].includes(
-        String(value.tap_action.action),
-      ))
-  ) {
-    throw new Error("Area Hub Card: tap_action has an invalid action");
+        String(action.action),
+      )
+    ) {
+      throw new Error(`Area Hub Card: ${field} has an invalid action`);
+    }
+    for (const key of ["navigation_path", "url_path", "perform_action"]) {
+      if (key in action && typeof action[key] !== "string") {
+        throw new Error(`Area Hub Card: ${field}.${key} must be a string`);
+      }
+    }
+    const nestedField =
+      action.action === "navigate"
+        ? "navigation_path"
+        : action.action === "url"
+          ? "url_path"
+          : action.action === "perform-action"
+            ? "perform_action"
+            : undefined;
+    if (
+      nestedField &&
+      (typeof action[nestedField] !== "string" || !action[nestedField].trim())
+    ) {
+      throw new Error(`Area Hub Card: ${field}.${nestedField} is required`);
+    }
+    if ("data" in action && !isRecord(action.data)) {
+      throw new Error(`Area Hub Card: ${field}.data must be an object`);
+    }
+    if ("target" in action && !isRecord(action.target)) {
+      throw new Error(`Area Hub Card: ${field}.target must be an object`);
+    }
+    if (isRecord(action.target)) {
+      for (const key of ["entity_id", "device_id", "area_id"]) {
+        const target = action.target[key];
+        if (
+          target !== undefined &&
+          typeof target !== "string" &&
+          !(
+            Array.isArray(target) &&
+            target.every((id) => typeof id === "string")
+          )
+        ) {
+          throw new Error(
+            `Area Hub Card: ${field}.target.${key} must be an ID or list of IDs`,
+          );
+        }
+      }
+    }
   }
   return value as unknown as AreaHubConfig;
 }

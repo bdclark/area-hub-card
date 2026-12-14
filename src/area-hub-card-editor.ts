@@ -4,6 +4,7 @@ import {
   IconStateSource,
   parseConfig,
   positionOf,
+  TapAction,
 } from "./config";
 import { ensureFeatureEditor } from "./ha-feature-host";
 import { sensorClassSuggestions } from "./area-entities";
@@ -48,6 +49,9 @@ export class AreaHubCardEditor extends LitElement {
   private numericClasses?: string[];
   private numericClassesRequested = false;
   private draftSource: IconStateSource | undefined;
+  private draftActions: Partial<
+    Record<"tap_action" | "icon_tap_action", TapAction>
+  > = {};
   private labels: ReadonlyMap<string, string> | undefined;
   private labelConnection: unknown;
   private stopLabels: (() => void) | undefined;
@@ -123,6 +127,7 @@ export class AreaHubCardEditor extends LitElement {
   setConfig(value: unknown): void {
     this.config = parseConfig(value);
     this.draftSource = undefined;
+    this.draftActions = {};
     this.requestUpdate();
   }
 
@@ -281,6 +286,32 @@ export class AreaHubCardEditor extends LitElement {
     if (value !== "plain" && value !== "tinted") return;
     if (value === (this.config.icon_presentation ?? "plain")) return;
     this.emitConfig({ ...this.config, icon_presentation: value });
+  }
+
+  private onActionChanged(
+    event: CustomEvent<{ value: unknown }>,
+    field: "tap_action" | "icon_tap_action",
+  ): void {
+    event.stopPropagation();
+    if (!this.config) return;
+    const value = event.detail.value;
+    if (value !== undefined && !isRecord(value)) return;
+    const config = { ...this.config };
+    if (value === undefined) delete config[field];
+    else config[field] = value as TapAction;
+    if (JSON.stringify(config[field]) === JSON.stringify(this.config[field]))
+      return;
+    try {
+      parseConfig(config);
+    } catch {
+      if (value !== undefined) {
+        this.draftActions[field] = value as TapAction;
+        this.requestUpdate();
+      }
+      return;
+    }
+    delete this.draftActions[field];
+    this.emitConfig(config);
   }
 
   private onFeaturesChanged(event: CustomEvent<{ features: unknown[] }>): void {
@@ -493,6 +524,24 @@ export class AreaHubCardEditor extends LitElement {
             <option value="plain">Plain</option>
             <option value="tinted">Tinted</option>
           </select>
+        </label>
+        <label>
+          Card tap action
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${{ ui_action: { default_action: "none", actions: ["none", "navigate", "url", "perform-action"] } }}
+            .value=${this.draftActions.tap_action ?? this.config.tap_action}
+            @value-changed=${(event: CustomEvent<{ value: unknown }>) => this.onActionChanged(event, "tap_action")}
+          ></ha-selector>
+        </label>
+        <label>
+          Icon tap action
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${{ ui_action: { default_action: "none", actions: ["none", "navigate", "url", "perform-action"] } }}
+            .value=${this.draftActions.icon_tap_action ?? this.config.icon_tap_action}
+            @value-changed=${(event: CustomEvent<{ value: unknown }>) => this.onActionChanged(event, "icon_tap_action")}
+          ></ha-selector>
         </label>
         <label>
           Features position

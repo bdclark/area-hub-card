@@ -39,6 +39,7 @@ export class AreaHubCard extends LitElement {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .main {
+      position: relative;
       min-width: 0;
       min-height: var(
         --area-hub-card-main-row-min-height,
@@ -50,15 +51,24 @@ export class AreaHubCard extends LitElement {
       box-sizing: border-box;
       font-family: var(--ha-font-family-body);
     }
-    .main.actionable {
+    .body-target {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+    }
+    .body-target.actionable,
+    .icon-target.actionable {
       cursor: pointer;
     }
-    .main.actionable:focus-visible {
+    .body-target.actionable:focus-visible,
+    .icon-target.actionable:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
       border-radius: var(--ha-border-radius-md, 4px);
     }
     .icon-target {
+      position: relative;
+      z-index: 1;
       --area-hub-resolved-icon-size: var(
         --area-hub-card-icon-size,
         var(--mdc-icon-size, 24px)
@@ -76,6 +86,11 @@ export class AreaHubCard extends LitElement {
       place-items: center;
       color: var(--state-icon-color);
       background: transparent;
+    }
+    .icon-target::before {
+      content: "";
+      position: absolute;
+      inset: -6px;
     }
     .icon-target ha-icon {
       --mdc-icon-size: var(--area-hub-resolved-icon-size);
@@ -116,6 +131,9 @@ export class AreaHubCard extends LitElement {
       letter-spacing: 0.1px;
     }
     .text {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
       min-width: 0;
       flex: 1;
     }
@@ -261,22 +279,26 @@ export class AreaHubCard extends LitElement {
     return this.config ? visualRows(this.config) : 1;
   }
 
-  private activateBody(): void {
-    if (this.config?.tap_action?.action !== "navigate") return;
+  private activateAction(icon: boolean): void {
+    if (!this.config) return;
+    const action = icon ? this.config.icon_tap_action : this.config.tap_action;
+    if (!action || action.action === "none") return;
     if (resolveAreaIdentity(this.config, this.hass).status !== "ready") return;
+    // Home Assistant's hass-action handler reads tap_action from the event config.
+    const config = icon ? { ...this.config, tap_action: action } : this.config;
     this.dispatchEvent(
       new CustomEvent("hass-action", {
         bubbles: true,
         composed: true,
-        detail: { config: this.config, action: "tap" },
+        detail: { config, action: "tap" },
       }),
     );
   }
 
-  private onBodyKeydown(event: KeyboardEvent): void {
+  private onActionKeydown(event: KeyboardEvent, icon: boolean): void {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    this.activateBody();
+    this.activateAction(icon);
   }
 
   protected override render() {
@@ -297,7 +319,10 @@ export class AreaHubCard extends LitElement {
     }
     const features = config.features ?? [];
     const inline = positionOf(config) === "inline";
-    const actionable = config.tap_action?.action === "navigate";
+    const bodyActionable =
+      !!config.tap_action && config.tap_action.action !== "none";
+    const iconActionable =
+      !!config.icon_tap_action && config.icon_tap_action.action !== "none";
     const secondary = sensorSummary(config, this.hass);
     const active = iconActive(config, this.hass, this.labelIds);
     const color = config.icon_color ?? "primary";
@@ -314,18 +339,23 @@ export class AreaHubCard extends LitElement {
         <div
           class="layout ${inline ? "inline" : "bottom"} ${features.length ? "has-features" : ""}"
         >
-          <div
-            class="main ${actionable ? "actionable" : ""}"
-            role=${actionable ? "button" : nothing}
-            tabindex=${actionable ? "0" : nothing}
-            aria-label=${actionable ? identity.name : nothing}
-            @click=${this.activateBody}
-            @keydown=${this.onBodyKeydown}
-          >
+          <div class="main">
             <div
-              class="icon-target ${active ? "active" : ""} ${config.icon_presentation === "tinted" ? "tinted" : ""}"
+              class="body-target ${bodyActionable ? "actionable" : ""}"
+              role=${bodyActionable ? "button" : nothing}
+              tabindex=${bodyActionable ? "0" : nothing}
+              aria-label=${bodyActionable ? identity.name : nothing}
+              @click=${() => this.activateAction(false)}
+              @keydown=${(event: KeyboardEvent) => this.onActionKeydown(event, false)}
+            ></div>
+            <div
+              class="icon-target ${iconActionable ? "actionable" : ""} ${active ? "active" : ""} ${config.icon_presentation === "tinted" ? "tinted" : ""}"
               style=${active ? `--area-hub-active-icon-color: ${activeColor}` : nothing}
-              @click=${(event: Event) => event.stopPropagation()}
+              role=${iconActionable ? "button" : nothing}
+              tabindex=${iconActionable ? "0" : nothing}
+              aria-label=${iconActionable ? `${identity.name} icon` : nothing}
+              @click=${() => this.activateAction(true)}
+              @keydown=${(event: KeyboardEvent) => this.onActionKeydown(event, true)}
             >
               <ha-icon .icon=${identity.icon} aria-hidden="true"></ha-icon>
             </div>

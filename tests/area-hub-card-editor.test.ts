@@ -478,4 +478,127 @@ describe("Area Hub Card editor", () => {
     });
     editor.remove();
   });
+
+  it("edits both standard actions without rewriting the other action or unrelated YAML", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    const original = {
+      area: "kitchen",
+      tap_action: { action: "navigate", navigation_path: "/old" },
+      icon_tap_action: {
+        action: "perform-action",
+        perform_action: "light.toggle",
+        data: { transition: 2 },
+        target: { entity_id: "light.kitchen" },
+      },
+      grid_options: { rows: "auto" },
+      style_vars: { "--area-hub-card-background": "red" },
+    };
+    const events: Record<string, unknown>[] = [];
+    editor.addEventListener("config-changed", (event) =>
+      events.push((event as CustomEvent).detail.config),
+    );
+    document.body.append(editor);
+    editor.setConfig(original);
+    await editor.updateComplete;
+    const actions = [
+      ...(editor.shadowRoot?.querySelectorAll("ha-selector") ?? []),
+    ].filter(
+      (element) =>
+        "ui_action" in
+        ((element as HTMLElement & { selector: Record<string, unknown> })
+          .selector ?? {}),
+    ) as (HTMLElement & {
+      value: unknown;
+      selector: { ui_action: { actions: string[] } };
+    })[];
+    expect(actions).toHaveLength(2);
+    expect(actions[0]?.value).toEqual(original.tap_action);
+    expect(actions[1]?.value).toEqual(original.icon_tap_action);
+    expect(actions[0]?.selector.ui_action.actions).toEqual([
+      "none",
+      "navigate",
+      "url",
+      "perform-action",
+    ]);
+    expect(events).toHaveLength(0);
+
+    actions[0]?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { action: "url", url_path: "https://example.com" } },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)).toEqual({
+      ...original,
+      tap_action: { action: "url", url_path: "https://example.com" },
+    });
+    await editor.updateComplete;
+    const nextActions = [
+      ...(editor.shadowRoot?.querySelectorAll("ha-selector") ?? []),
+    ].filter(
+      (element) =>
+        "ui_action" in
+        ((element as HTMLElement & { selector: Record<string, unknown> })
+          .selector ?? {}),
+    );
+    nextActions[1]?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { action: "none" } },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)).toEqual({
+      ...original,
+      tap_action: { action: "url", url_path: "https://example.com" },
+      icon_tap_action: { action: "none" },
+    });
+    editor.remove();
+  });
+
+  it("waits for a complete action before emitting editor configuration", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    const events: CustomEvent[] = [];
+    editor.addEventListener("config-changed", (event) =>
+      events.push(event as CustomEvent),
+    );
+    document.body.append(editor);
+    editor.setConfig({ area: "kitchen" });
+    await editor.updateComplete;
+    let action = [
+      ...(editor.shadowRoot?.querySelectorAll("ha-selector") ?? []),
+    ].find(
+      (element) =>
+        "ui_action" in
+        ((element as HTMLElement & { selector: Record<string, unknown> })
+          .selector ?? {}),
+    ) as HTMLElement & { value: unknown };
+    action.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { action: "navigate", navigation_path: "" } },
+        bubbles: true,
+      }),
+    );
+    expect(events).toHaveLength(0);
+    await editor.updateComplete;
+    action = [
+      ...(editor.shadowRoot?.querySelectorAll("ha-selector") ?? []),
+    ].find(
+      (element) =>
+        "ui_action" in
+        ((element as HTMLElement & { selector: Record<string, unknown> })
+          .selector ?? {}),
+    ) as HTMLElement & { value: unknown };
+    expect(action.value).toEqual({ action: "navigate", navigation_path: "" });
+    action.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { action: "navigate", navigation_path: "/kitchen" } },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)?.detail.config).toEqual({
+      area: "kitchen",
+      tap_action: { action: "navigate", navigation_path: "/kitchen" },
+    });
+    editor.remove();
+  });
 });

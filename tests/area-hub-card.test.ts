@@ -44,6 +44,41 @@ describe("Area Hub Card feature prototype", () => {
       [{ area: "kitchen", features_position: "side" }, "features_position"],
       [{ area: "kitchen", exclude_entities: [5] }, "exclude_entities"],
       [{ area: "kitchen", tap_action: { action: "more-info" } }, "tap_action"],
+      [{ area: "kitchen", icon_tap_action: [] }, "icon_tap_action"],
+      [
+        { area: "kitchen", icon_tap_action: { action: "toggle" } },
+        "icon_tap_action",
+      ],
+      [
+        { area: "kitchen", tap_action: { action: "navigate" } },
+        "tap_action.navigation_path",
+      ],
+      [
+        { area: "kitchen", icon_tap_action: { action: "url", url_path: " " } },
+        "icon_tap_action.url_path",
+      ],
+      [
+        {
+          area: "kitchen",
+          icon_tap_action: {
+            action: "perform-action",
+            perform_action: "light.toggle",
+            data: [],
+          },
+        },
+        "icon_tap_action.data",
+      ],
+      [
+        {
+          area: "kitchen",
+          icon_tap_action: {
+            action: "perform-action",
+            perform_action: "light.toggle",
+            target: { entity_id: 5 },
+          },
+        },
+        "icon_tap_action.target.entity_id",
+      ],
       [{ area: "kitchen", name: 7 }, "name"],
       [{ area: "kitchen", icon: [] }, "icon"],
       [{ area: "kitchen", sensor_classes: "temperature" }, "sensor_classes"],
@@ -200,12 +235,107 @@ describe("Area Hub Card feature prototype", () => {
     expect(actions).toHaveLength(0);
 
     card.shadowRoot
-      ?.querySelector(".main")
+      ?.querySelector(".body-target")
       ?.dispatchEvent(
         new MouseEvent("click", { bubbles: true, composed: true }),
       );
     expect(actions).toHaveLength(1);
     expect(actions[0]?.detail).toEqual({ config, action: "tap" });
+  });
+
+  it("keeps body, icon, and feature actions independent across pointer and keyboard input", async () => {
+    const config = {
+      area: "kitchen",
+      tap_action: { action: "navigate", navigation_path: "/lovelace/kitchen" },
+      icon_tap_action: {
+        action: "perform-action",
+        perform_action: "light.toggle",
+        data: { transition: 2 },
+        target: { entity_id: "light.kitchen" },
+      },
+      features: [{ type: "area-controls" }],
+    };
+    const card = makeCard(config);
+    await card.updateComplete;
+    const events: CustomEvent[] = [];
+    card.addEventListener("hass-action", (event) =>
+      events.push(event as CustomEvent),
+    );
+    const body = card.shadowRoot?.querySelector(".body-target") as HTMLElement;
+    const icon = card.shadowRoot?.querySelector(".icon-target") as HTMLElement;
+    expect([...card.shadowRoot!.querySelectorAll('[role="button"]')]).toEqual([
+      body,
+      icon,
+    ]);
+    expect(body.getAttribute("aria-label")).toBe("Kitchen");
+    expect(icon.getAttribute("aria-label")).toBe("Kitchen icon");
+    expect(body.tabIndex).toBe(0);
+    expect(icon.tabIndex).toBe(0);
+
+    body.click();
+    icon.click();
+    for (const key of ["Enter", " "]) {
+      body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      icon.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    }
+    card.shadowRoot
+      ?.querySelector("hui-card-features")
+      ?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true }),
+      );
+    expect(events).toHaveLength(6);
+    expect(
+      events.map((event) => event.detail.config.tap_action.action),
+    ).toEqual([
+      "navigate",
+      "perform-action",
+      "navigate",
+      "perform-action",
+      "navigate",
+      "perform-action",
+    ]);
+    expect(events[0]?.detail.config).toBe(config);
+    expect(events[1]?.detail.config.tap_action).toBe(config.icon_tap_action);
+    expect(config.tap_action).toEqual({
+      action: "navigate",
+      navigation_path: "/lovelace/kitchen",
+    });
+  });
+
+  it("omits inactive surfaces from the tab order while isolating icon taps", async () => {
+    const card = makeCard({
+      area: "kitchen",
+      icon_tap_action: { action: "url", url_path: "https://example.com" },
+    });
+    await card.updateComplete;
+    const body = card.shadowRoot?.querySelector(".body-target") as HTMLElement;
+    const icon = card.shadowRoot?.querySelector(".icon-target") as HTMLElement;
+    expect(body.hasAttribute("role")).toBe(false);
+    expect(body.hasAttribute("tabindex")).toBe(false);
+    expect(icon.getAttribute("role")).toBe("button");
+    const events: CustomEvent[] = [];
+    card.addEventListener("hass-action", (event) =>
+      events.push(event as CustomEvent),
+    );
+    body.click();
+    icon.click();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.detail.config.tap_action.url_path).toBe(
+      "https://example.com",
+    );
+
+    card.setConfig({
+      area: "kitchen",
+      tap_action: { action: "navigate", navigation_path: "/kitchen" },
+      icon_tap_action: { action: "none" },
+    });
+    await card.updateComplete;
+    const noneIcon = card.shadowRoot?.querySelector(
+      ".icon-target",
+    ) as HTMLElement;
+    expect(noneIcon.hasAttribute("tabindex")).toBe(false);
+    noneIcon.click();
+    expect(events).toHaveLength(1);
   });
 
   it("updates the icon presentation from state without changing feature layout", async () => {
