@@ -1,18 +1,202 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AreaHubCard } from "../src/area-hub-card";
 
-describe("Area Hub Card scaffold", () => {
-  it("registers a card that accepts a minimal area configuration", async () => {
-    expect(customElements.get("area-hub-card")).toBe(AreaHubCard);
+beforeAll(() => {
+  if (!customElements.get("hui-card-features")) {
+    customElements.define("hui-card-features", class extends HTMLElement {});
+  }
+  if (!customElements.get("hui-card-features-editor")) {
+    customElements.define(
+      "hui-card-features-editor",
+      class extends HTMLElement {},
+    );
+  }
+});
 
-    const card = document.createElement("area-hub-card") as AreaHubCard;
-    document.body.append(card);
-    card.setConfig({ area: "kitchen" });
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+function makeCard(config: Record<string, unknown>): AreaHubCard {
+  const card = new AreaHubCard();
+  card.hass = { areas: { kitchen: { name: "Kitchen", icon: null } } };
+  document.body.append(card);
+  card.setConfig(config);
+  return card;
+}
+
+describe("Area Hub Card feature prototype", () => {
+  it("validates card-owned fields without changing the supplied object", () => {
+    const original = {
+      area: "kitchen",
+      features: [{ type: "area-controls" }],
+      grid_options: { rows: "auto" },
+    };
+    const snapshot = structuredClone(original);
+    makeCard(original);
+    expect(original).toEqual(snapshot);
+
+    for (const [config, field] of [
+      [{ area: " " }, "area"],
+      [{ area: "kitchen", features: {} }, "features"],
+      [{ area: "kitchen", features_position: "side" }, "features_position"],
+      [{ area: "kitchen", exclude_entities: [5] }, "exclude_entities"],
+      [{ area: "kitchen", tap_action: { action: "more-info" } }, "tap_action"],
+      [{ area: "kitchen", name: 7 }, "name"],
+      [{ area: "kitchen", icon: [] }, "icon"],
+      [{ area: "kitchen", sensor_classes: "temperature" }, "sensor_classes"],
+      [{ area: "kitchen", sensor_classes: [5] }, "sensor_classes"],
+    ] as const) {
+      const card = new AreaHubCard();
+      expect(() => card.setConfig(config)).toThrow(field);
+    }
+  });
+
+  it("forwards state, area context, position, and intact feature objects", async () => {
+    const feature = { type: "area-controls", controls: ["light", "switch"] };
+    const card = makeCard({
+      area: "kitchen",
+      features: [feature],
+      features_position: "inline",
+      exclude_entities: ["light.hidden"],
+    });
+    const firstHass = {
+      areas: { kitchen: { name: "Kitchen" } },
+      states: { "light.a": { state: "off" } },
+    };
+    card.hass = firstHass;
     await card.updateComplete;
 
-    expect(card.shadowRoot?.textContent).toContain("kitchen");
-    card.remove();
+    const host = card.shadowRoot?.querySelector(
+      "hui-card-features",
+    ) as HTMLElement & {
+      hass: unknown;
+      context: Record<string, unknown>;
+      features: unknown[];
+      position: string;
+    };
+    expect(host.hass).toBe(firstHass);
+    expect(host.context).toEqual({
+      area_id: "kitchen",
+      exclude_entities: ["light.hidden"],
+    });
+    expect(host.context).not.toHaveProperty("entity_id");
+    expect(host.features).toEqual([feature]);
+    expect(host.features[0]).toBe(feature);
+    expect(host.position).toBe("inline");
+
+    const nextHass = {
+      areas: { kitchen: { name: "Kitchen" } },
+      states: { "light.a": { state: "on" } },
+    };
+    card.hass = nextHass;
+    await card.updateComplete;
+    expect(host.hass).toBe(nextHass);
+  });
+
+  it("keeps every configured slot in order across blank and invalid features", async () => {
+    const card = makeCard({
+      area: "kitchen",
+      features_position: "inline",
+      features: [
+        { type: "area-controls" },
+        { type: "custom:service-call" },
+        { type: "unknown" },
+        null,
+      ],
+    });
+    await card.updateComplete;
+    const slots = [...(card.shadowRoot?.querySelectorAll(".slot") ?? [])];
+    expect(
+      slots.map((slot) => slot.getAttribute("data-feature-index")),
+    ).toEqual(["0", "1", "2", "3"]);
+    expect(slots[0]?.classList.contains("full")).toBe(false);
+    expect(slots[1]?.classList.contains("full")).toBe(false);
+    expect(slots[2]?.classList.contains("full")).toBe(false);
+    expect(slots[3]?.classList.contains("full")).toBe(true);
+    expect(slots[3]?.textContent).toContain("features[3]");
+  });
+
+  it("recreates a hosted feature when its nested configuration changes", async () => {
+    const first = { type: "area-controls", controls: ["light"] };
+    const card = makeCard({ area: "kitchen", features: [first] });
+    await card.updateComplete;
+    const oldHost = card.shadowRoot?.querySelector("hui-card-features");
+
+    const revised = { type: "area-controls", controls: ["light", "switch"] };
+    card.setConfig({ area: "kitchen", features: [revised] });
+    await card.updateComplete;
+    const newHost = card.shadowRoot?.querySelector(
+      "hui-card-features",
+    ) as HTMLElement & {
+      features: unknown[];
+    };
+    expect(newHost).not.toBe(oldHost);
+    expect(newHost.features[0]).toBe(revised);
+  });
+
+  it("sizes Bottom and Inline from configured count, including blank items", () => {
+    for (let count = 0; count <= 5; count += 1) {
+      for (const position of ["bottom", "inline"] as const) {
+        const card = makeCard({
+          area: "kitchen",
+          features_position: position,
+          features: Array.from({ length: count }, () => ({
+            type: "area-controls",
+          })),
+        });
+        const expectedRows =
+          position === "bottom"
+            ? 1 + count
+            : 1 + Math.ceil(Math.max(0, count - 1) / 2);
+        const expectedColumns = position === "inline" && count > 0 ? 12 : 6;
+        expect(card.getGridOptions()).toEqual({
+          columns: expectedColumns,
+          min_columns: expectedColumns,
+          rows: expectedRows,
+          min_rows: expectedRows,
+        });
+        expect(card.getCardSize()).toBe(expectedRows);
+        card.remove();
+      }
+    }
+  });
+
+  it("fires a Navigate body action without treating feature clicks as body clicks", async () => {
+    const config = {
+      area: "kitchen",
+      tap_action: { action: "navigate", navigation_path: "/lovelace/home" },
+      features: [{ type: "area-controls" }],
+    };
+    const card = makeCard(config);
+    await card.updateComplete;
+    const actions: CustomEvent[] = [];
+    card.addEventListener("hass-action", (event) =>
+      actions.push(event as CustomEvent),
+    );
+
+    card.shadowRoot
+      ?.querySelector("hui-card-features")
+      ?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true }),
+      );
+    expect(actions).toHaveLength(0);
+
+    card.shadowRoot
+      ?.querySelector(".icon-target")
+      ?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true }),
+      );
+    expect(actions).toHaveLength(0);
+
+    card.shadowRoot
+      ?.querySelector(".main")
+      ?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true }),
+      );
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.detail).toEqual({ config, action: "tap" });
   });
 });

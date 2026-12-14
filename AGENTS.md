@@ -19,3 +19,4 @@
 - Run `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, and `npm run build` before considering a slice complete.
 - Comment on non-obvious reasons, invariants, and Home Assistant compatibility choices; cite an AH requirement when it helps. Do not add comments that merely repeat the code.
 - In a handoff or review, state which AH requirements were addressed, what was tested, and any unresolved compatibility risk.
+- Do not include requirement ID's in test case descriptions, comments, or commit messages.

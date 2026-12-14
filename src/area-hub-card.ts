@@ -1,33 +1,330 @@
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
+import { repeat } from "lit/directives/repeat.js";
+import { resolveAreaIdentity } from "./area-identity";
+import {
+  AreaHubConfig,
+  isRecord,
+  parseConfig,
+  positionOf,
+  visualRows,
+} from "./config";
+import { ensureFeatureHost } from "./ha-feature-host";
+import { sensorSummary } from "./sensor-summary";
 
 export class AreaHubCard extends LitElement {
   static override styles = css`
-    .content {
-      padding: 16px;
+    ha-card {
+      height: 100%;
+      box-sizing: border-box;
+      background: var(
+        --area-hub-card-background,
+        var(--ha-card-background, var(--card-background-color, white))
+      );
+      border-color: var(
+        --area-hub-card-border-color,
+        var(--ha-card-border-color, var(--divider-color, #e0e0e0))
+      );
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px 10px;
+      padding: 0 10px 10px;
+      box-sizing: border-box;
+    }
+    .layout.inline.has-features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .main {
+      min-width: 0;
+      min-height: var(
+        --area-hub-card-main-row-min-height,
+        var(--row-height, 56px)
+      );
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-sizing: border-box;
+      font-family: var(--ha-font-family-body);
+    }
+    .main.actionable {
+      cursor: pointer;
+    }
+    .main.actionable:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+      border-radius: var(--ha-border-radius-md, 4px);
+    }
+    .icon-target {
+      --area-hub-resolved-icon-size: var(
+        --area-hub-card-icon-size,
+        var(--mdc-icon-size, 24px)
+      );
+      width: var(
+        --area-hub-card-icon-container-size,
+        var(--tile-icon-size, 36px)
+      );
+      height: var(
+        --area-hub-card-icon-container-size,
+        var(--tile-icon-size, 36px)
+      );
+      flex: none;
+      display: grid;
+      place-items: center;
+      color: var(--state-icon-color);
+      background: transparent;
+    }
+    .icon-target ha-icon {
+      --mdc-icon-size: var(--area-hub-resolved-icon-size);
+    }
+    .primary {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(
+        --area-hub-card-primary-font-size,
+        var(--ha-tile-info-primary-font-size, var(--ha-font-size-m, 14px))
+      );
+      font-weight: var(
+        --area-hub-card-primary-font-weight,
+        var(
+          --ha-tile-info-primary-font-weight,
+          var(--ha-font-weight-medium, 500)
+        )
+      );
+      color: var(
+        --area-hub-card-primary-color,
+        var(--ha-tile-info-primary-color, var(--primary-text-color))
+      );
+      line-height: var(--ha-line-height-normal, 1.6);
+      letter-spacing: 0.1px;
+    }
+    .text {
+      min-width: 0;
+      flex: 1;
+    }
+    .secondary {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(
+        --area-hub-card-secondary-font-size,
+        var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s, 12px))
+      );
+      font-weight: var(
+        --area-hub-card-secondary-font-weight,
+        var(
+          --ha-tile-info-secondary-font-weight,
+          var(--ha-font-weight-normal, 400)
+        )
+      );
+      color: var(
+        --area-hub-card-secondary-color,
+        var(--ha-tile-info-secondary-color, var(--primary-text-color))
+      );
+      line-height: var(--ha-line-height-condensed, 1.2);
+      letter-spacing: 0.4px;
+    }
+    .status {
+      min-height: var(
+        --area-hub-card-main-row-min-height,
+        var(--row-height, 56px)
+      );
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      font-family: var(--ha-font-family-body);
+      color: var(--primary-text-color);
+    }
+    .status.error {
+      color: var(--error-color, #db4437);
+    }
+    .slot {
+      min-width: 0;
+    }
+    .slot.full {
+      grid-column: 1 / -1;
+    }
+    .feature-error {
+      color: var(--error-color, #db4437);
+      padding: 8px 0;
     }
   `;
 
-  private areaId = "";
+  private config: AreaHubConfig | undefined;
+  private _hass: unknown;
+  private hostError: string | undefined;
 
-  setConfig(config: unknown): void {
-    if (
-      typeof config !== "object" ||
-      config === null ||
-      !("area" in config) ||
-      typeof config.area !== "string" ||
-      config.area.trim() === ""
-    ) {
-      throw new Error("Area Hub Card requires an area ID");
+  get hass(): unknown {
+    return this._hass;
+  }
+
+  set hass(value: unknown) {
+    const old = this._hass;
+    this._hass = value;
+    this.requestUpdate("hass", old);
+  }
+
+  static async getConfigElement(): Promise<HTMLElement> {
+    await import("./area-hub-card-editor");
+    return document.createElement("area-hub-card-editor");
+  }
+
+  static getStubConfig(hass: {
+    areas?: Record<string, unknown>;
+  }): AreaHubConfig {
+    return { area: Object.keys(hass.areas ?? {})[0] ?? "" };
+  }
+
+  setConfig(value: unknown): void {
+    try {
+      this.config = parseConfig(value);
+    } catch (error) {
+      this.config = undefined;
+      this.requestUpdate();
+      throw error;
     }
-
-    this.areaId = config.area;
+    this.hostError = undefined;
     this.requestUpdate();
+    if (this.config.features?.length) {
+      void ensureFeatureHost()
+        .then(() => this.requestUpdate())
+        .catch((error: unknown) => {
+          this.hostError = String(error);
+          this.requestUpdate();
+        });
+    }
+  }
+
+  getGridOptions(): {
+    columns: number;
+    min_columns: number;
+    rows: number;
+    min_rows: number;
+  } {
+    const count = this.config?.features?.length ?? 0;
+    const columns =
+      this.config && positionOf(this.config) === "inline" && count > 0 ? 12 : 6;
+    const rows = this.config ? visualRows(this.config) : 1;
+    return { columns, min_columns: columns, rows, min_rows: rows };
+  }
+
+  getCardSize(): number {
+    return this.config ? visualRows(this.config) : 1;
+  }
+
+  private activateBody(): void {
+    if (this.config?.tap_action?.action !== "navigate") return;
+    if (resolveAreaIdentity(this.config, this.hass).status !== "ready") return;
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        bubbles: true,
+        composed: true,
+        detail: { config: this.config, action: "tap" },
+      }),
+    );
+  }
+
+  private onBodyKeydown(event: KeyboardEvent): void {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    this.activateBody();
   }
 
   protected override render() {
+    const config = this.config;
+    if (!config) return nothing;
+    const identity = resolveAreaIdentity(config, this.hass);
+    if (identity.status === "pending") {
+      return html`<ha-card
+        ><div class="status" role="status">Loading area…</div></ha-card
+      >`;
+    }
+    if (identity.status === "missing") {
+      return html`<ha-card
+        ><div class="status error" role="alert">
+          Area "${config.area}" not found
+        </div></ha-card
+      >`;
+    }
+    const features = config.features ?? [];
+    const inline = positionOf(config) === "inline";
+    const actionable = config.tap_action?.action === "navigate";
+    const secondary = sensorSummary(config, this.hass);
+    const context = {
+      area_id: config.area,
+      exclude_entities: config.exclude_entities ?? [],
+    };
+
     return html`
       <ha-card>
-        <div class="content">Area Hub Card: ${this.areaId}</div>
+        <div
+          class="layout ${inline ? "inline" : "bottom"} ${features.length ? "has-features" : ""}"
+        >
+          <div
+            class="main ${actionable ? "actionable" : ""}"
+            role=${actionable ? "button" : nothing}
+            tabindex=${actionable ? "0" : nothing}
+            aria-label=${actionable ? identity.name : nothing}
+            @click=${this.activateBody}
+            @keydown=${this.onBodyKeydown}
+          >
+            <div
+              class="icon-target"
+              @click=${(event: Event) => event.stopPropagation()}
+            >
+              <ha-icon .icon=${identity.icon} aria-hidden="true"></ha-icon>
+            </div>
+            <div class="text">
+              <span class="primary" title=${identity.name}
+                >${identity.name}</span
+              >
+              ${secondary ? html`<span class="secondary" title=${secondary}>${secondary}</span>` : nothing}
+            </div>
+          </div>
+          ${repeat(
+            features,
+            (_feature, index) => index,
+            (feature, index) => html`
+              <div
+                class="slot ${
+                  !inline ||
+                  (index > 0 &&
+                    index === features.length - 1 &&
+                    features.length % 2 === 0)
+                    ? "full"
+                    : ""
+                }"
+                data-feature-index=${index}
+                @click=${(event: Event) => event.stopPropagation()}
+              >
+                ${
+                  isRecord(feature) && typeof feature.type === "string"
+                    ? this.hostError
+                      ? html`<div class="feature-error">${this.hostError}</div>`
+                      : keyed(
+                          feature,
+                          html`<hui-card-features
+                            .hass=${this.hass}
+                            .context=${context}
+                            .features=${[feature]}
+                            .position=${positionOf(config)}
+                          ></hui-card-features>`,
+                        )
+                    : html`<div class="feature-error">
+                        features[${index}]: invalid feature
+                      </div>`
+                }
+              </div>
+            `,
+          )}
+        </div>
       </ha-card>
     `;
   }

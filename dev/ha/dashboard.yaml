@@ -12,6 +12,11 @@ views:
           - type: custom:area-hub-card
             area: kitchen
             features_position: bottom
+            grid_options:
+              rows: auto
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace/0
             features:
               - type: area-controls
                 controls:
@@ -46,3 +51,65 @@ views:
                       perform_action: switch.toggle
                       target:
                         entity_id: switch.harness_switch
+          - type: custom:area-hub-card
+            area: kitchen
+            features_position: bottom
+            features:
+              - type: not-a-real-feature
+              - type: light-brightness
+  - title: Area identity
+    path: area-identity
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+          - type: custom:area-hub-card
+            area: living_room
+            name: Lounge
+            icon: mdi:sofa
+          - type: custom:area-hub-card
+            area: kitchen
+            name: An exceptionally long Kitchen name that should stay on one line and truncate inside a narrow card
+          - type: custom:area-hub-card
+            area: missing_area
+            tap_action:
+              action: navigate
+              navigation_path: /lovelace/0
+            features:
+              - type: area-controls
+  - title: Sensor summary
+    path: sensor-summary
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+          - type: custom:area-hub-card
+            area: kitchen
+            sensor_classes:
+              - power
+              - humidity
+              - temperature
+          - type: custom:area-hub-card
+            area: kitchen
+            sensor_classes: []
+          - type: custom:area-hub-card
+            area: kitchen
+            name: An exceptionally long Kitchen name for narrow sensor summary testing
+            sensor_classes:
+              - temperature
+              - humidity
+            features_position: inline
+            features:
+              - type: area-controls
+          - type: entities
+            title: Sensor inputs
+            entities:
+              - input_number.harness_temperature_a
+              - input_number.harness_temperature_b
+              - input_number.harness_humidity
+              - input_number.harness_power_a
+              - input_number.harness_power_b

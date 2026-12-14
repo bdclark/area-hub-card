@@ -1,6 +1,6 @@
 # Home Assistant Area Hub Card
 
-Area Hub Card is a custom Home Assistant dashboard card under development. The current build is a minimal Lit scaffold that displays its configured area ID; the version 1 behavior is specified in [the requirements](docs/requirements.md).
+Area Hub Card is a custom Home Assistant dashboard card under development. It displays a selected area's name and icon, hosts Home Assistant card features, and supports a focused visual editor.
 
 ## Development
 
@@ -15,8 +15,8 @@ The Docker harness runs two independent Home Assistant versions against the same
 1. Download the separate Custom Features Row 4.11.3 dashboard resource with `npm run ha:features`.
 2. Start `npm run dev` in one terminal. Keep it running while testing.
 3. Start `npm run ha:baseline` for Home Assistant at [localhost:8124](http://localhost:8124), or `npm run ha:current` for [localhost:8125](http://localhost:8125). Both can run at once.
-4. Complete onboarding in each instance. The fixture cards use Home Assistant's predefined `kitchen` area. Assign **Harness Light** and **Harness Switch** to Kitchen under Settings → Areas, labels & zones / Entities. The fixture creates these entities with registry IDs and backs them with input booleans, so switching them changes their states without real devices. Repeat the entity assignments in each instance because their registries are separate.
-5. Open the **Area Hub Lab** sidebar dashboard. Its tracked [dashboard](dev/ha/dashboard.yaml) exercises default and explicit Area Controls and Bottom and Inline Custom Features Rows. The latter become useful as slice 1 is implemented. Use a separate UI-managed dashboard when testing the card's visual editor; Home Assistant does not allow visual edits to a YAML dashboard.
+4. Complete onboarding in each instance. The fixture cards use Home Assistant's predefined `kitchen` area. Assign **Harness Light**, **Harness Switch**, **Harness Temperature A/B**, **Harness Humidity**, and **Harness Power A/B** to Kitchen under Settings → Devices & services → Entities. The light and switch use input booleans; the five registered template sensors use input numbers. Repeat the entity assignments in each instance because their registries are separate.
+5. Open the **Area Hub Lab** sidebar dashboard. Its tracked [dashboard](dev/ha/dashboard.yaml) has Feature host, Area identity, and Sensor summary views. The Sensor summary view includes adjustable input numbers for checking live updates. Use a separate UI-managed dashboard when testing the card's visual editor; Home Assistant does not allow visual edits to a YAML dashboard.
 
 The fixture registers `http://localhost:4000/area-hub-card.js` and `/local/custom-card-features.min.js` as separate JavaScript modules. `localhost:4000` is resolved by the browser, so open Home Assistant on the development machine. After a card rebuild, refresh the dashboard; a hard refresh may be needed if the browser cached the module. To stop either instance without losing its setup, run `npm run ha:down`. To reset both instances completely, run `docker compose --profile baseline --profile current down --volumes`.
 
@@ -24,7 +24,7 @@ The downloaded Custom Features Row file is ignored by Git and is not bundled int
 
 For a production-style local artifact, run `npm run build` and copy `dist/area-hub-card.js` into Home Assistant's `www` directory. The file is served there as `/local/area-hub-card.js`; add that path as a JavaScript module dashboard resource. The `dist/` directory is git-ignored.
 
-The scaffold can be loaded with:
+The card can be loaded with:
 
 ```yaml
 type: custom:area-hub-card

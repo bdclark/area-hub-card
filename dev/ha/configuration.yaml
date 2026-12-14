@@ -6,6 +6,38 @@ input_boolean:
   harness_switch:
     name: Harness Switch State
 
+input_number:
+  harness_temperature_a:
+    name: Harness Temperature A Value
+    min: -50
+    max: 100
+    step: 0.1
+    initial: 20
+  harness_temperature_b:
+    name: Harness Temperature B Value
+    min: -50
+    max: 100
+    step: 0.1
+    initial: 22
+  harness_humidity:
+    name: Harness Humidity Value
+    min: 0
+    max: 100
+    step: 0.1
+    initial: 40
+  harness_power_a:
+    name: Harness Power A Value
+    min: 0
+    max: 10000
+    step: 0.01
+    initial: 1.23
+  harness_power_b:
+    name: Harness Power B Value
+    min: 0
+    max: 10000
+    step: 0.01
+    initial: 2.34
+
 template:
   - light:
       - name: Harness Light
@@ -31,6 +63,37 @@ template:
           action: input_boolean.turn_off
           target:
             entity_id: input_boolean.harness_switch
+    sensor:
+      - name: Harness Temperature A
+        unique_id: area_hub_harness_temperature_a
+        state: "{{ states('input_number.harness_temperature_a') }}"
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+      - name: Harness Temperature B
+        unique_id: area_hub_harness_temperature_b
+        state: "{{ states('input_number.harness_temperature_b') }}"
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+      - name: Harness Humidity
+        unique_id: area_hub_harness_humidity
+        state: "{{ states('input_number.harness_humidity') }}"
+        device_class: humidity
+        state_class: measurement
+        unit_of_measurement: "%"
+      - name: Harness Power A
+        unique_id: area_hub_harness_power_a
+        state: "{{ states('input_number.harness_power_a') }}"
+        device_class: power
+        state_class: measurement
+        unit_of_measurement: W
+      - name: Harness Power B
+        unique_id: area_hub_harness_power_b
+        state: "{{ states('input_number.harness_power_b') }}"
+        device_class: power
+        state_class: measurement
+        unit_of_measurement: W
 
 lovelace:
   resource_mode: yaml
