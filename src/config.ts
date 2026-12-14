@@ -38,6 +38,7 @@ export interface AreaHubConfig {
   name?: string;
   icon?: string;
   sensor_classes?: string[];
+  alert_classes?: string[];
   icon_state_source?: IconStateSource;
   icon_state_entity?: string;
   light_switch_label?: string;
@@ -74,6 +75,13 @@ export function parseConfig(value: unknown): AreaHubConfig {
       !value.sensor_classes.every((item) => typeof item === "string"))
   ) {
     throw new Error("Area Hub Card: sensor_classes must be a list of strings");
+  }
+  if (
+    "alert_classes" in value &&
+    (!Array.isArray(value.alert_classes) ||
+      !value.alert_classes.every((item) => typeof item === "string"))
+  ) {
+    throw new Error("Area Hub Card: alert_classes must be a list of strings");
   }
   if (
     "icon_state_source" in value &&

@@ -5,6 +5,12 @@ input_boolean:
     name: Harness Light State
   harness_switch:
     name: Harness Switch State
+  harness_a_door:
+    name: Harness A Door State
+  harness_z_door:
+    name: Harness Z Door State
+  harness_motion:
+    name: Harness Motion State
 
 input_number:
   harness_temperature_a:
@@ -94,6 +100,21 @@ template:
         device_class: power
         state_class: measurement
         unit_of_measurement: W
+    binary_sensor:
+      - name: Harness A Door
+        unique_id: area_hub_harness_a_door
+        device_class: door
+        state: "{{ is_state('input_boolean.harness_a_door', 'on') }}"
+        icon: mdi:door-open
+      - name: Harness Z Door
+        unique_id: area_hub_harness_z_door
+        device_class: door
+        state: "{{ is_state('input_boolean.harness_z_door', 'on') }}"
+        icon: mdi:door
+      - name: Harness Motion
+        unique_id: area_hub_harness_motion
+        device_class: motion
+        state: "{{ is_state('input_boolean.harness_motion', 'on') }}"
 
 lovelace:
   resource_mode: yaml

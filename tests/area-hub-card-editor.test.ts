@@ -335,6 +335,94 @@ describe("Area Hub Card editor", () => {
     editor.remove();
   });
 
+  it("suggests eligible alert classes and preserves empty and ordered choices", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    editor.hass = {
+      entities: {
+        "binary_sensor.kitchen_door": { area_id: "kitchen" },
+        "binary_sensor.kitchen_motion": { area_id: "kitchen" },
+        "binary_sensor.hidden": { area_id: "kitchen", hidden_by: "user" },
+      },
+      states: {
+        "binary_sensor.kitchen_door": {
+          state: "unavailable",
+          attributes: { device_class: "door" },
+        },
+        "binary_sensor.kitchen_motion": {
+          state: "off",
+          attributes: { device_class: "motion" },
+        },
+        "binary_sensor.hidden": {
+          state: "on",
+          attributes: { device_class: "smoke" },
+        },
+      },
+      devices: {},
+      localize: () => "",
+    };
+    const original = {
+      area: "kitchen",
+      alert_classes: [],
+      grid_options: { rows: "auto" },
+      style_vars: { "--area-hub-card-background": "blue" },
+    };
+    const events: Record<string, unknown>[] = [];
+    editor.addEventListener("config-changed", (event) =>
+      events.push((event as CustomEvent).detail.config),
+    );
+    document.body.append(editor);
+    editor.setConfig(original);
+    await editor.updateComplete;
+    const selector = editor.shadowRoot?.querySelectorAll(
+      "ha-selector",
+    )[3] as HTMLElement & {
+      value: string[];
+      selector: {
+        select: {
+          options: { value: string }[];
+          reorder: boolean;
+          custom_value: boolean;
+        };
+      };
+    };
+    expect(selector.value).toEqual([]);
+    expect(selector.selector.select.options.map(({ value }) => value)).toEqual([
+      "door",
+      "motion",
+    ]);
+    expect(selector.selector.select.reorder).toBe(true);
+    expect(selector.selector.select.custom_value).toBe(true);
+    expect(events).toHaveLength(0);
+    selector.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: [] },
+        bubbles: true,
+      }),
+    );
+    expect(events).toHaveLength(0);
+    selector.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: ["motion", "door", "custom"] },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)).toEqual({
+      ...original,
+      alert_classes: ["motion", "door", "custom"],
+    });
+    await editor.updateComplete;
+    editor.setConfig({ ...original, alert_classes: ["custom", "door"] });
+    await editor.updateComplete;
+    expect(
+      (
+        editor.shadowRoot?.querySelectorAll("ha-selector")[3] as HTMLElement & {
+          value: string[];
+        }
+      ).value,
+    ).toEqual(["custom", "door"]);
+    editor.remove();
+  });
+
   it("edits icon source, exclusions, and presentation while preserving inactive fields", async () => {
     const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
     const original = {
@@ -371,7 +459,7 @@ describe("Area Hub Card editor", () => {
     await editor.updateComplete;
     expect(editor.shadowRoot?.textContent).toContain("Only an on state");
 
-    const exclusions = editor.shadowRoot?.querySelectorAll("ha-selector")[3];
+    const exclusions = editor.shadowRoot?.querySelectorAll("ha-selector")[4];
     exclusions?.dispatchEvent(
       new CustomEvent("value-changed", {
         detail: { value: ["light.excluded", "switch.labeled"] },

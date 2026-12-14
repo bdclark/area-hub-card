@@ -83,6 +83,8 @@ describe("Area Hub Card feature prototype", () => {
       [{ area: "kitchen", icon: [] }, "icon"],
       [{ area: "kitchen", sensor_classes: "temperature" }, "sensor_classes"],
       [{ area: "kitchen", sensor_classes: [5] }, "sensor_classes"],
+      [{ area: "kitchen", alert_classes: "door" }, "alert_classes"],
+      [{ area: "kitchen", alert_classes: [5] }, "alert_classes"],
       [{ area: "kitchen", icon_state_source: "bad" }, "icon_state_source"],
       [{ area: "kitchen", icon_state_source: "entity" }, "icon_state_entity"],
       [{ area: "kitchen", icon_state_entity: 2 }, "icon_state_entity"],

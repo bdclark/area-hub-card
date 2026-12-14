@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { resolveAreaIdentity } from "./area-identity";
+import { alertDescription, selectAlert } from "./alert-badge";
 import {
   AreaHubConfig,
   isRecord,
@@ -94,6 +95,40 @@ export class AreaHubCard extends LitElement {
     }
     .icon-target ha-icon {
       --mdc-icon-size: var(--area-hub-resolved-icon-size);
+    }
+    .alert-badge {
+      position: absolute;
+      /* Match a 3px inset on the 48px tile icon target around this 36px icon. */
+      inset-block-start: -3px;
+      inset-inline-end: -3px;
+      width: 16px;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      line-height: 0;
+      box-sizing: border-box;
+      border-radius: var(--ha-border-radius-md, 4px);
+      background: var(--orange-color, #ff9800);
+      color: var(--white-color, #fff);
+      pointer-events: none;
+    }
+    .alert-badge ha-state-icon {
+      --mdc-icon-size: 12px;
+      --state-icon-color: var(--white-color, #fff);
+      width: 12px;
+      height: 12px;
+      color: var(--white-color, #fff);
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
     .icon-target.active {
       color: var(--area-hub-active-icon-color);
@@ -325,6 +360,10 @@ export class AreaHubCard extends LitElement {
       !!config.icon_tap_action && config.icon_tap_action.action !== "none";
     const secondary = sensorSummary(config, this.hass);
     const active = iconActive(config, this.hass, this.labelIds);
+    const alert = selectAlert(config, this.hass);
+    const description = alert
+      ? alertDescription(config, this.hass, alert)
+      : undefined;
     const color = config.icon_color ?? "primary";
     const activeColor = color.startsWith("#")
       ? color
@@ -354,11 +393,29 @@ export class AreaHubCard extends LitElement {
               role=${iconActionable ? "button" : nothing}
               tabindex=${iconActionable ? "0" : nothing}
               aria-label=${iconActionable ? `${identity.name} icon` : nothing}
+              aria-describedby=${iconActionable && alert ? "alert-description" : nothing}
               @click=${() => this.activateAction(true)}
               @keydown=${(event: KeyboardEvent) => this.onActionKeydown(event, true)}
             >
               <ha-icon .icon=${identity.icon} aria-hidden="true"></ha-icon>
+              ${
+                alert
+                  ? html`<span class="alert-badge" aria-hidden="true">
+                      <ha-state-icon .stateObj=${alert.state}></ha-state-icon>
+                    </span>`
+                  : nothing
+              }
             </div>
+            ${
+              alert
+                ? html`<span
+                    id="alert-description"
+                    class="sr-only"
+                    ?hidden=${iconActionable}
+                    >${description}</span
+                  >`
+                : nothing
+            }
             <div class="text">
               <span class="primary" title=${identity.name}
                 >${identity.name}</span

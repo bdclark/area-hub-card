@@ -7,6 +7,7 @@ import {
   TapAction,
 } from "./config";
 import { ensureFeatureEditor } from "./ha-feature-host";
+import { alertClassSuggestions } from "./alert-badge";
 import { sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
 import { iconReferenceWarnings } from "./icon-state";
@@ -198,6 +199,24 @@ export class AreaHubCardEditor extends LitElement {
     this.emitConfig({ ...this.config, sensor_classes: value });
   }
 
+  private onAlertClassesChanged(event: CustomEvent<{ value: unknown }>): void {
+    event.stopPropagation();
+    if (
+      !this.config ||
+      !Array.isArray(event.detail.value) ||
+      !event.detail.value.every((item) => typeof item === "string")
+    )
+      return;
+    const value = event.detail.value as string[];
+    const previous = this.config.alert_classes ?? [];
+    if (
+      value.length === previous.length &&
+      value.every((item, index) => item === previous[index])
+    )
+      return;
+    this.emitConfig({ ...this.config, alert_classes: value });
+  }
+
   private onExclusionsChanged(event: CustomEvent<{ value: unknown }>): void {
     event.stopPropagation();
     if (
@@ -365,6 +384,13 @@ export class AreaHubCardEditor extends LitElement {
       this.numericClasses,
       sensorClasses,
     );
+    const alertClasses = this.config.alert_classes ?? [];
+    const alertSuggestions = alertClassSuggestions(
+      this.hass,
+      this.config.area,
+      this.config.exclude_entities ?? [],
+      alertClasses,
+    );
     const localize =
       isRecord(this.hass) && typeof this.hass.localize === "function"
         ? (this.hass.localize as (key: string) => string)
@@ -418,6 +444,28 @@ export class AreaHubCardEditor extends LitElement {
             }}
             .value=${sensorClasses}
             @value-changed=${this.onSensorClassesChanged}
+          ></ha-selector>
+        </label>
+        <label>
+          Alert classes
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${{
+              select: {
+                reorder: true,
+                multiple: true,
+                custom_value: true,
+                options: alertSuggestions.map((value) => ({
+                  value,
+                  label:
+                    localize?.(
+                      `component.binary_sensor.entity_component.${value}.name`,
+                    ) || value,
+                })),
+              },
+            }}
+            .value=${alertClasses}
+            @value-changed=${this.onAlertClassesChanged}
           ></ha-selector>
         </label>
         <label>

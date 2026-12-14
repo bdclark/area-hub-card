@@ -200,3 +200,57 @@ views:
             title: Action target
             entities:
               - light.harness_light
+  - title: Alert badge
+    path: alert-badge
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Actionable alert
+            sensor_classes: []
+            alert_classes:
+              - door
+              - motion
+            icon_tap_action:
+              action: navigate
+              navigation_path: /area-hub-lab/actions
+            tap_action:
+              action: navigate
+              navigation_path: /area-hub-lab/area-identity
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Readable alert
+            sensor_classes: []
+            alert_classes:
+              - door
+              - motion
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Motion first
+            sensor_classes: []
+            alert_classes:
+              - motion
+              - door
+            features_position: inline
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Excluded door
+            sensor_classes: []
+            alert_classes:
+              - door
+              - motion
+            exclude_entities:
+              - binary_sensor.harness_a_door
+          - type: entities
+            title: Alert inputs
+            entities:
+              - input_boolean.harness_a_door
+              - input_boolean.harness_z_door
+              - input_boolean.harness_motion
+              - binary_sensor.harness_a_door
+              - binary_sensor.harness_z_door
+              - binary_sensor.harness_motion
