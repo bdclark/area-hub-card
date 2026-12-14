@@ -7,7 +7,12 @@ import {
   TapAction,
 } from "./config";
 import { ensureFeatureEditor } from "./ha-feature-host";
-import { featureIssue } from "./feature-resolution";
+import { customFeatureTag, featureIssue } from "./feature-resolution";
+import {
+  EditorConfig,
+  mergeEditorChange,
+  readEditorConfig,
+} from "./editor-config";
 import { alertClassSuggestions } from "./alert-badge";
 import { sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
@@ -30,6 +35,9 @@ export class AreaHubCardEditor extends LitElement {
       display: grid;
       gap: 8px;
     }
+    label[hidden] {
+      display: none;
+    }
     input,
     select {
       width: 100%;
@@ -46,6 +54,11 @@ export class AreaHubCardEditor extends LitElement {
   `;
 
   private config?: AreaHubConfig;
+  private editorConfig?: EditorConfig;
+  private featureGeneration = 0;
+  private featureResolutionKey: string | undefined;
+  private featureTimers: ReturnType<typeof setTimeout>[] = [];
+  private missingCustom = new Set<number>();
   private _hass: unknown;
   private editorReady = false;
   private editorError?: string;
@@ -95,6 +108,7 @@ export class AreaHubCardEditor extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.resolveCustomFeatures();
     this.watchLabels();
     void ensureFeatureEditor()
       .then(() => {
@@ -108,6 +122,7 @@ export class AreaHubCardEditor extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.clearCustomFeatures();
     this.stopLabels?.();
     this.stopLabels = undefined;
     this.labelConnection = undefined;
@@ -128,22 +143,84 @@ export class AreaHubCardEditor extends LitElement {
   }
 
   setConfig(value: unknown): void {
-    this.config = parseConfig(value);
+    this.editorConfig = readEditorConfig(value);
+    this.config = this.editorConfig.controls;
+    this.resolveCustomFeatures();
     this.draftSource = undefined;
     this.draftActions = {};
     this.requestUpdate();
   }
 
   private emitConfig(config: AreaHubConfig): void {
-    this.config = config;
+    if (!this.config || !this.editorConfig) return;
+    const saved = mergeEditorChange(
+      this.editorConfig.saved,
+      this.config,
+      config,
+    );
+    this.editorConfig = readEditorConfig(saved);
+    this.config = this.editorConfig.controls;
+    this.resolveCustomFeatures();
     this.dispatchEvent(
       new CustomEvent("config-changed", {
         bubbles: true,
         composed: true,
-        detail: { config },
+        detail: { config: saved },
       }),
     );
     this.requestUpdate();
+  }
+
+  private clearCustomFeatures(): void {
+    this.featureResolutionKey = undefined;
+    this.featureGeneration++;
+    this.featureTimers.forEach(clearTimeout);
+    this.featureTimers = [];
+    this.missingCustom.clear();
+  }
+
+  private resolveCustomFeatures(): void {
+    const key = JSON.stringify(
+      (this.config?.features ?? []).map(
+        (feature, index) =>
+          featureIssue(feature, index) ?? customFeatureTag(feature) ?? null,
+      ),
+    );
+    if (this.featureResolutionKey === key) return;
+    this.clearCustomFeatures();
+    if (!this.isConnected) return;
+    this.featureResolutionKey = key;
+    const generation = this.featureGeneration;
+    for (const [index, feature] of (this.config?.features ?? []).entries()) {
+      if (featureIssue(feature, index)) continue;
+      const tag = customFeatureTag(feature);
+      if (!tag || customElements.get(tag)) continue;
+      this.featureTimers.push(
+        setTimeout(() => {
+          if (generation !== this.featureGeneration || customElements.get(tag))
+            return;
+          this.missingCustom.add(index);
+          this.requestUpdate();
+        }, 2000),
+      );
+      void customElements.whenDefined(tag).then(() => {
+        if (generation !== this.featureGeneration) return;
+        this.missingCustom.delete(index);
+        this.requestUpdate();
+      });
+    }
+  }
+
+  protected override updated(): void {
+    // Invalid values have a YAML repair path; do not feed them into HA selectors
+    // that may throw or emit a default value merely from being initialized.
+    for (const label of this.shadowRoot?.querySelectorAll<HTMLElement>(
+      "label[data-field]",
+    ) ?? []) {
+      const invalid =
+        this.editorConfig?.invalid.has(label.dataset.field ?? "") ?? false;
+      label.hidden = invalid;
+    }
   }
 
   private onAreaChanged(event: CustomEvent<{ value: unknown }>): void {
@@ -323,7 +400,10 @@ export class AreaHubCardEditor extends LitElement {
     if (JSON.stringify(config[field]) === JSON.stringify(this.config[field]))
       return;
     try {
-      parseConfig(config);
+      parseConfig({
+        area: "editor-validation",
+        ...(field in config ? { [field]: config[field] } : {}),
+      });
     } catch {
       if (value !== undefined) {
         this.draftActions[field] = value as TapAction;
@@ -398,8 +478,9 @@ export class AreaHubCardEditor extends LitElement {
         ? (this.hass.localize as (key: string) => string)
         : undefined;
     return html`
+      ${this.editorConfig?.warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       <div class="fields">
-        <label>
+        <label data-field="area">
           Area
           <ha-selector
             .hass=${this.hass}
@@ -408,7 +489,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${this.onAreaChanged}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="name">
           Name
           <input
             type="text"
@@ -417,7 +498,7 @@ export class AreaHubCardEditor extends LitElement {
             @change=${this.onNameChanged}
           />
         </label>
-        <label>
+        <label data-field="icon">
           Icon
           <ha-selector
             .hass=${this.hass}
@@ -426,7 +507,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${this.onIconChanged}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="sensor_classes">
           Sensor classes
           <ha-selector
             .hass=${this.hass}
@@ -448,7 +529,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${this.onSensorClassesChanged}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="alert_classes">
           Alert classes
           <ha-selector
             .hass=${this.hass}
@@ -470,7 +551,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${this.onAlertClassesChanged}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="exclude_entities">
           Exclude entities from area scans
           <ha-selector
             .hass=${this.hass}
@@ -479,7 +560,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${this.onExclusionsChanged}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="icon_state_source">
           Icon state source
           <select
             aria-label="Icon state source"
@@ -495,7 +576,7 @@ export class AreaHubCardEditor extends LitElement {
           (this.draftSource ??
             this.config.icon_state_source ??
             "area_lighting") === "entity"
-            ? html`<label>
+            ? html`<label data-field="icon_state_entity">
                 Icon state entity
                 <ha-selector
                   .hass=${this.hass}
@@ -511,7 +592,7 @@ export class AreaHubCardEditor extends LitElement {
           (this.draftSource ??
             this.config.icon_state_source ??
             "area_lighting") === "area_lighting"
-            ? html`<label>
+            ? html`<label data-field="light_switch_label">
                 Switch label (optional)
                 <select
                   aria-label="Switch label"
@@ -558,7 +639,7 @@ export class AreaHubCardEditor extends LitElement {
         ${resolveStyleVars(this.config, this.hass).warnings.map(
           (warning) => html`<div class="error" role="alert">${warning}</div>`,
         )}
-        <label>
+        <label data-field="icon_color">
           Active icon color
           <ha-selector
             .hass=${this.hass}
@@ -567,7 +648,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${this.onIconColorChanged}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="icon_presentation">
           Icon presentation
           <select
             aria-label="Icon presentation"
@@ -578,7 +659,7 @@ export class AreaHubCardEditor extends LitElement {
             <option value="tinted">Tinted</option>
           </select>
         </label>
-        <label>
+        <label data-field="tap_action">
           Card tap action
           <ha-selector
             .hass=${this.hass}
@@ -587,7 +668,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${(event: CustomEvent<{ value: unknown }>) => this.onActionChanged(event, "tap_action")}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="icon_tap_action">
           Icon tap action
           <ha-selector
             .hass=${this.hass}
@@ -596,7 +677,7 @@ export class AreaHubCardEditor extends LitElement {
             @value-changed=${(event: CustomEvent<{ value: unknown }>) => this.onActionChanged(event, "icon_tap_action")}
           ></ha-selector>
         </label>
-        <label>
+        <label data-field="features_position">
           Features position
           <select
             .value=${positionOf(this.config)}
@@ -609,8 +690,13 @@ export class AreaHubCardEditor extends LitElement {
       </div>
       ${(this.config.features ?? []).map((feature, index) => {
         const issue = featureIssue(feature, index);
-        return issue
-          ? html`<div class="error" role="alert">${issue}</div>`
+        const warning =
+          issue ??
+          (this.missingCustom.has(index)
+            ? `features[${index}].type: custom feature is not registered. Load its dashboard resource or correct the type in YAML.`
+            : undefined);
+        return warning
+          ? html`<div class="error" role="alert">${warning}</div>`
           : nothing;
       })}
       ${

@@ -39,11 +39,20 @@ export class AreaHubCard extends LitElement {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px 10px;
-      padding: 0 10px 10px;
+      padding: 0 10px;
       box-sizing: border-box;
+    }
+    .layout.has-below-features {
+      padding-bottom: 10px;
     }
     .layout.inline.has-features {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .layout.inline > .slot[data-feature-index="0"] {
+      align-self: center;
+      /* A default 42px feature fits the 56px main row with equal clearance.
+         Margins also retain clearance when a taller feature grows the row. */
+      margin-block: 7px;
     }
     .main {
       position: relative;
@@ -519,7 +528,7 @@ export class AreaHubCard extends LitElement {
     return html`
       <ha-card>
         <div
-          class="layout ${inline ? "inline" : "bottom"} ${features.length ? "has-features" : ""}"
+          class="layout ${inline ? "inline" : "bottom"} ${features.length ? "has-features" : ""} ${features.length > (inline ? 1 : 0) ? "has-below-features" : ""}"
         >
           <div class="main">
             <div
