@@ -33,6 +33,27 @@ area: kitchen
 
 Replace `kitchen` with an area ID from the Home Assistant instance.
 
+### Per-card styling
+
+Use YAML `style_vars` to set CSS custom properties on one card. Values may be
+static or [ha-nunjucks templates](https://github.com/Nerwyn/ha-nunjucks) that
+read the current Home Assistant state. The template engine is bundled with Area
+Hub Card.
+
+```yaml
+type: custom:area-hub-card
+area: kitchen
+style_vars:
+  --area-hub-card-border-color: "{{ 'red' if is_state('binary_sensor.kitchen_door', 'on') else None }}"
+  --area-hub-card-primary-color: "var(--primary-color)"
+  --area-hub-card-main-row-min-height: 64px
+```
+
+When a template produces no usable value, its per-card override is removed so
+the theme or Home Assistant fallback applies. Invalid entries stay in YAML and
+produce a warning in the visual editor. The 11 supported card properties and
+their fallbacks are listed in the [styling contract](docs/requirements.md#public-styling-variables-version-1).
+
 ## Project checks
 
 | Command                | Purpose                              |

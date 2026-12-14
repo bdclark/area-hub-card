@@ -362,3 +362,32 @@ views:
               - binary_sensor.harness_a_door
               - binary_sensor.harness_z_door
               - binary_sensor.harness_motion
+  - title: Per-card styling
+    path: per-card-styling
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Templated border
+            sensor_classes: []
+            style_vars:
+              --area-hub-card-border-color: "{{ 'red' if is_state('binary_sensor.harness_a_door', 'on') else None }}"
+              --area-hub-card-primary-color: "var(--primary-color)"
+              --area-hub-card-main-row-min-height: 64px
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Theme border
+            sensor_classes: []
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Invalid color
+            sensor_classes: []
+            style_vars:
+              --area-hub-card-primary-color: 16px
+          - type: entities
+            title: Styling input
+            entities:
+              - input_boolean.harness_a_door
+              - binary_sensor.harness_a_door

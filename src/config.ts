@@ -49,6 +49,7 @@ export interface AreaHubConfig {
   exclude_entities?: string[];
   tap_action?: TapAction;
   icon_tap_action?: TapAction;
+  style_vars?: Record<string, unknown>;
   [key: string]: unknown;
 }
 
@@ -148,6 +149,9 @@ export function parseConfig(value: unknown): AreaHubConfig {
     throw new Error(
       "Area Hub Card: exclude_entities must be a list of entity IDs",
     );
+  }
+  if ("style_vars" in value && !isRecord(value.style_vars)) {
+    throw new Error("Area Hub Card: style_vars must be an object");
   }
   for (const field of ["tap_action", "icon_tap_action"] as const) {
     if (!(field in value)) continue;

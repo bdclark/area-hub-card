@@ -19,6 +19,7 @@ import {
 import { iconActive } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
+import { applyStyleVars, resolveStyleVars } from "./style-vars";
 
 export class AreaHubCard extends LitElement {
   static override styles = css`
@@ -246,6 +247,7 @@ export class AreaHubCard extends LitElement {
   private pendingCustom = new Set<number>();
   private missingCustom = new Set<number>();
   private nestedFeatureErrors = new Map<number, string>();
+  private appliedStyleVars: ReadonlyMap<string, string> = new Map();
 
   get hass(): unknown {
     return this._hass;
@@ -255,6 +257,7 @@ export class AreaHubCard extends LitElement {
     const old = this._hass;
     this._hass = value;
     this.requestUpdate("hass", old);
+    this.updateStyleVars();
     this.watchLabels();
   }
 
@@ -302,10 +305,12 @@ export class AreaHubCard extends LitElement {
       this.config = parseConfig(value);
     } catch (error) {
       this.config = undefined;
+      this.updateStyleVars();
       this.requestUpdate();
       throw error;
     }
     this.hostError = undefined;
+    this.updateStyleVars();
     if (this.isConnected) this.resolveFeatures();
     this.requestUpdate();
     if (this.config.features?.length) {
@@ -316,6 +321,14 @@ export class AreaHubCard extends LitElement {
           this.requestUpdate();
         });
     }
+  }
+
+  private updateStyleVars(): void {
+    const next = this.config
+      ? resolveStyleVars(this.config, this.hass).values
+      : new Map<string, string>();
+    applyStyleVars(this, this.appliedStyleVars, next);
+    this.appliedStyleVars = next;
   }
 
   private clearFeatureResolution(): void {

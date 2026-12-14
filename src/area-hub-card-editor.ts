@@ -13,6 +13,7 @@ import { sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
 import { iconReferenceWarnings } from "./icon-state";
 import { watchLabels } from "./label-registry";
+import { resolveStyleVars } from "./style-vars";
 
 interface EditDetail {
   subElementConfig?: { index?: number; type?: string };
@@ -552,6 +553,9 @@ export class AreaHubCardEditor extends LitElement {
           this.hass,
           this.labels ? new Set(this.labels.keys()) : undefined,
         ).map(
+          (warning) => html`<div class="error" role="alert">${warning}</div>`,
+        )}
+        ${resolveStyleVars(this.config, this.hass).warnings.map(
           (warning) => html`<div class="error" role="alert">${warning}</div>`,
         )}
         <label>

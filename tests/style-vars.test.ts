@@ -1,0 +1,222 @@
+// @vitest-environment jsdom
+
+import { renderTemplate } from "ha-nunjucks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AreaHubCard } from "../src/area-hub-card";
+import { AreaHubCardEditor } from "../src/area-hub-card-editor";
+import { resolveStyleVars } from "../src/style-vars";
+
+const validValues: Record<string, [string, string, string]> = {
+  "--area-hub-card-primary-font-size": ["font-size", "16px", "red"],
+  "--area-hub-card-primary-font-weight": ["font-weight", "600", "not-a-weight"],
+  "--area-hub-card-primary-color": ["color", "#0088cc", "16px"],
+  "--area-hub-card-secondary-font-size": ["font-size", "13px", "red"],
+  "--area-hub-card-secondary-font-weight": [
+    "font-weight",
+    "500",
+    "not-a-weight",
+  ],
+  "--area-hub-card-secondary-color": ["color", "green", "16px"],
+  "--area-hub-card-icon-size": ["width", "30px", "red"],
+  "--area-hub-card-icon-container-size": ["width", "42px", "red"],
+  "--area-hub-card-main-row-min-height": ["min-height", "64px", "red"],
+  "--area-hub-card-background": [
+    "background",
+    "linear-gradient(red, blue)",
+    "not-a-background",
+  ],
+  "--area-hub-card-border-color": ["border-color", "red", "16px"],
+};
+
+beforeEach(() => {
+  vi.stubGlobal("CSS", {
+    supports: vi.fn((property: string, value: string) => {
+      if (property.startsWith("--"))
+        return /^--[A-Za-z_][\w-]*$/.test(property);
+      if (value.includes("var(")) return true;
+      return Object.values(validValues).some(
+        ([expectedProperty, valid]) =>
+          property === expectedProperty && value === valid,
+      );
+    }),
+  });
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.mocked(renderTemplate).mockReset();
+});
+
+describe("per-card styling", () => {
+  it("checks every public property against its consuming CSS property", () => {
+    for (const [key, [property, valid, invalid]] of Object.entries(
+      validValues,
+    )) {
+      const good = resolveStyleVars(
+        { area: "kitchen", style_vars: { [key]: valid } },
+        {},
+      );
+      expect(good.values.get(key)).toBe(valid);
+      expect(good.warnings).toEqual([]);
+      expect(CSS.supports).toHaveBeenCalledWith(property, valid);
+
+      const bad = resolveStyleVars(
+        { area: "kitchen", style_vars: { [key]: invalid } },
+        {},
+      );
+      expect(bad.values.has(key)).toBe(false);
+      expect(bad.warnings[0]).toContain(`style_vars["${key}"]`);
+      expect(CSS.supports).toHaveBeenCalledWith(property, invalid);
+    }
+  });
+
+  it("accepts variable references and unrelated custom properties, but skips bad entries", () => {
+    const result = resolveStyleVars(
+      {
+        area: "kitchen",
+        style_vars: {
+          "--area-hub-card-primary-color": "var(--accent-color)",
+          "--area-hub-card-icon-size": "calc(var(--tile-size) + 4px)",
+          "--feature-height": "56px",
+          "-- bad": "red",
+          "--wrong-value": 5,
+          "--area-hub-card-border-color": "  ",
+        },
+      },
+      {},
+    );
+    expect([...result.values]).toEqual([
+      ["--area-hub-card-primary-color", "var(--accent-color)"],
+      ["--area-hub-card-icon-size", "calc(var(--tile-size) + 4px)"],
+      ["--feature-height", "56px"],
+    ]);
+    expect(result.warnings).toHaveLength(3);
+  });
+
+  it("passes rendered scalars through only when their target accepts them", () => {
+    vi.mocked(renderTemplate)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(600 as unknown as string)
+      .mockReturnValueOnce(Number.POSITIVE_INFINITY as unknown as string);
+    const result = resolveStyleVars(
+      {
+        area: "kitchen",
+        style_vars: {
+          "--feature-enabled": "{{ False }}",
+          "--area-hub-card-primary-font-weight": "{{ 600 }}",
+          "--area-hub-card-icon-size": "{{ infinity }}",
+        },
+      },
+      {},
+    );
+    expect(result.values.get("--feature-enabled")).toBe("false");
+    expect(result.values.get("--area-hub-card-primary-font-weight")).toBe(
+      "600",
+    );
+    expect(result.values.has("--area-hub-card-icon-size")).toBe(false);
+  });
+
+  it("rejects a malformed top-level map but keeps bad individual entries local", () => {
+    const card = new AreaHubCard();
+    expect(() => card.setConfig({ area: "kitchen", style_vars: [] })).toThrow(
+      "style_vars",
+    );
+    expect(() =>
+      card.setConfig({ area: "kitchen", style_vars: { "--bad": 5 } }),
+    ).not.toThrow();
+  });
+
+  it("replaces and removes instance overrides as template state changes", async () => {
+    const template =
+      "{{ 'red' if is_state('binary_sensor.light', 'on') else None }}";
+    vi.mocked(renderTemplate).mockImplementation((hass) =>
+      hass.states["binary_sensor.light"]?.state === "on" ? "red" : "",
+    );
+    const a = new AreaHubCard();
+    const b = new AreaHubCard();
+    document.body.append(a, b);
+    a.setConfig({
+      area: "kitchen",
+      style_vars: { "--area-hub-card-border-color": template },
+    });
+    b.setConfig({ area: "kitchen" });
+    const state = (value: string) => ({
+      areas: { kitchen: { name: "Kitchen" } },
+      states: { "binary_sensor.light": { state: value } },
+    });
+    a.hass = state("on");
+    b.hass = state("on");
+    await Promise.all([a.updateComplete, b.updateComplete]);
+    expect(a.style.getPropertyValue("--area-hub-card-border-color")).toBe(
+      "red",
+    );
+    expect(b.style.getPropertyValue("--area-hub-card-border-color")).toBe("");
+
+    a.hass = state("off");
+    expect(a.style.getPropertyValue("--area-hub-card-border-color")).toBe("");
+    a.hass = state("on");
+    expect(a.style.getPropertyValue("--area-hub-card-border-color")).toBe(
+      "red",
+    );
+    a.setConfig({ area: "kitchen" });
+    expect(a.style.getPropertyValue("--area-hub-card-border-color")).toBe("");
+    expect(renderTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({ states: expect.any(Object) }),
+      template,
+    );
+  });
+
+  it("keeps rendering after template errors and rejects card-owned booleans", async () => {
+    vi.mocked(renderTemplate)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(() => {
+        throw new Error("bad template");
+      });
+    const card = new AreaHubCard();
+    document.body.append(card);
+    card.hass = { areas: { kitchen: { name: "Kitchen" } }, states: {} };
+    card.setConfig({
+      area: "kitchen",
+      style_vars: {
+        "--area-hub-card-primary-color": "{{ True }}",
+        "--area-hub-card-border-color": "{{ broken }}",
+        "--feature-height": "56px",
+      },
+    });
+    await card.updateComplete;
+    expect(card.shadowRoot?.querySelector("ha-card")).not.toBeNull();
+    expect(card.style.getPropertyValue("--area-hub-card-primary-color")).toBe(
+      "",
+    );
+    expect(card.style.getPropertyValue("--area-hub-card-border-color")).toBe(
+      "",
+    );
+    expect(card.style.getPropertyValue("--feature-height")).toBe("56px");
+  });
+
+  it("shows field warnings without changing the configured map", async () => {
+    const editor = new AreaHubCardEditor();
+    const config = {
+      area: "kitchen",
+      style_vars: {
+        "--area-hub-card-primary-color": "16px",
+        "-- bad": "red",
+        "--feature-height": 56,
+      },
+    };
+    document.body.append(editor);
+    editor.setConfig(config);
+    await editor.updateComplete;
+    const warnings = [
+      ...(editor.shadowRoot?.querySelectorAll('[role="alert"]') ?? []),
+    ].map((item) => item.textContent ?? "");
+    expect(warnings).toHaveLength(3);
+    expect(warnings.join(" ")).toContain(
+      'style_vars["--area-hub-card-primary-color"]',
+    );
+    expect(warnings.join(" ")).toContain('style_vars["-- bad"]');
+    expect(warnings.join(" ")).toContain('style_vars["--feature-height"]');
+    expect(config.style_vars["--area-hub-card-primary-color"]).toBe("16px");
+  });
+});
