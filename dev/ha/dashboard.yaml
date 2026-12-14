@@ -1,0 +1,48 @@
+views:
+  - title: Feature host
+    path: feature-host
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            features_position: bottom
+            features:
+              - type: area-controls
+                controls:
+                  - light
+                  - switch
+              - type: custom:service-call
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    value_attribute: state
+                    icon: mdi:lightbulb
+                    label: "{{ value }}"
+                    tap_action:
+                      action: perform-action
+                      perform_action: light.toggle
+                      target:
+                        entity_id: light.harness_light
+          - type: custom:area-hub-card
+            area: kitchen
+            features_position: inline
+            features:
+              - type: area-controls
+              - type: custom:service-call
+                entries:
+                  - type: button
+                    entity_id: switch.harness_switch
+                    value_attribute: state
+                    icon: mdi:toggle-switch
+                    label: "{{ value }}"
+                    tap_action:
+                      action: perform-action
+                      perform_action: switch.toggle
+                      target:
+                        entity_id: switch.harness_switch

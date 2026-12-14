@@ -12,3 +12,6 @@ coverage/
 # Local environment settings
 .env.local
 .env.*.local
+
+# Downloaded Home Assistant dashboard resources
+dev/ha/www/*.js

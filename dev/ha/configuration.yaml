@@ -1,0 +1,48 @@
+default_config:
+
+input_boolean:
+  harness_light:
+    name: Harness Light State
+  harness_switch:
+    name: Harness Switch State
+
+template:
+  - light:
+      - name: Harness Light
+        unique_id: area_hub_harness_light
+        state: "{{ is_state('input_boolean.harness_light', 'on') }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.harness_light
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.harness_light
+    switch:
+      - name: Harness Switch
+        unique_id: area_hub_harness_switch
+        state: "{{ is_state('input_boolean.harness_switch', 'on') }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.harness_switch
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.harness_switch
+
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: http://localhost:4000/area-hub-card.js
+      type: module
+    - url: /local/custom-card-features.min.js
+      type: module
+  dashboards:
+    area-hub-lab:
+      mode: yaml
+      filename: dashboard.yaml
+      title: Area Hub Lab
+      icon: mdi:flask-outline
+      show_in_sidebar: true

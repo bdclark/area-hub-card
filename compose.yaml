@@ -1,0 +1,30 @@
+services:
+  ha-baseline:
+    image: ghcr.io/home-assistant/home-assistant:2026.5.0
+    profiles: [baseline]
+    ports:
+      - "127.0.0.1:8124:8123"
+    environment:
+      TZ: America/New_York
+    volumes:
+      - ha-baseline-config:/config
+      - ./dev/ha/configuration.yaml:/config/configuration.yaml:ro
+      - ./dev/ha/dashboard.yaml:/config/dashboard.yaml:ro
+      - ./dev/ha/www:/config/www:ro
+
+  ha-current:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2
+    profiles: [current]
+    ports:
+      - "127.0.0.1:8125:8123"
+    environment:
+      TZ: America/New_York
+    volumes:
+      - ha-current-config:/config
+      - ./dev/ha/configuration.yaml:/config/configuration.yaml:ro
+      - ./dev/ha/dashboard.yaml:/config/dashboard.yaml:ro
+      - ./dev/ha/www:/config/www:ro
+
+volumes:
+  ha-baseline-config:
+  ha-current-config:

@@ -8,6 +8,20 @@ Use Node.js 24 (see `.nvmrc`) and npm. Install dependencies with `npm ci`, then 
 
 In a development Home Assistant instance, add that URL as a **JavaScript module** dashboard resource. If Home Assistant is viewed from another device, replace `localhost` with a development-host address reachable by that device. Refresh the dashboard after a rebuild to load the new module.
 
+### Local Home Assistant harness
+
+The Docker harness runs two independent Home Assistant versions against the same tracked [fixture configuration](dev/ha/configuration.yaml). It keeps each version's onboarding, area registry, and dashboard edits in a separate Docker volume. The images are pinned to the version 1 minimum, 2026.5.0, and the current verification version, 2026.12.2. The containers bind only to the local machine.
+
+1. Download the separate Custom Features Row 4.11.3 dashboard resource with `npm run ha:features`.
+2. Start `npm run dev` in one terminal. Keep it running while testing.
+3. Start `npm run ha:baseline` for Home Assistant at [localhost:8124](http://localhost:8124), or `npm run ha:current` for [localhost:8125](http://localhost:8125). Both can run at once.
+4. Complete onboarding in each instance. The fixture cards use Home Assistant's predefined `kitchen` area. Assign **Harness Light** and **Harness Switch** to Kitchen under Settings → Areas, labels & zones / Entities. The fixture creates these entities with registry IDs and backs them with input booleans, so switching them changes their states without real devices. Repeat the entity assignments in each instance because their registries are separate.
+5. Open the **Area Hub Lab** sidebar dashboard. Its tracked [dashboard](dev/ha/dashboard.yaml) exercises default and explicit Area Controls and Bottom and Inline Custom Features Rows. The latter become useful as slice 1 is implemented. Use a separate UI-managed dashboard when testing the card's visual editor; Home Assistant does not allow visual edits to a YAML dashboard.
+
+The fixture registers `http://localhost:4000/area-hub-card.js` and `/local/custom-card-features.min.js` as separate JavaScript modules. `localhost:4000` is resolved by the browser, so open Home Assistant on the development machine. After a card rebuild, refresh the dashboard; a hard refresh may be needed if the browser cached the module. To stop either instance without losing its setup, run `npm run ha:down`. To reset both instances completely, run `docker compose --profile baseline --profile current down --volumes`.
+
+The downloaded Custom Features Row file is ignored by Git and is not bundled into Area Hub Card. Updating the current verification version requires changing the pinned `ha-current` image in `compose.yaml`; keep the baseline pinned to 2026.5.0.
+
 For a production-style local artifact, run `npm run build` and copy `dist/area-hub-card.js` into Home Assistant's `www` directory. The file is served there as `/local/area-hub-card.js`; add that path as a JavaScript module dashboard resource. The `dist/` directory is git-ignored.
 
 The scaffold can be loaded with:
