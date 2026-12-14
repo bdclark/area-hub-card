@@ -14,6 +14,38 @@ beforeAll(() => {
 });
 
 describe("Area Hub Card editor", () => {
+  it("shows a feature path warning without rewriting the supplied feature", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    const original = {
+      area: "kitchen",
+      features: [{ type: "custom:nohyphen", nested: { value: 1 } }],
+      grid_options: { rows: "auto" },
+    };
+    const events: CustomEvent[] = [];
+    editor.addEventListener("config-changed", (event) =>
+      events.push(event as CustomEvent),
+    );
+    document.body.append(editor);
+    editor.setConfig(original);
+    await editor.updateComplete;
+    expect(
+      editor.shadowRoot?.querySelector('[role="alert"]')?.textContent,
+    ).toContain("features[0].type");
+    expect(events).toHaveLength(0);
+
+    editor.shadowRoot?.querySelector("ha-selector")?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: "bedroom" },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)?.detail.config).toEqual({
+      ...original,
+      area: "bedroom",
+    });
+    editor.remove();
+  });
+
   it("opens through the card API and leaves omitted defaults and supplied keys untouched", async () => {
     const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
     const original = {

@@ -7,6 +7,7 @@ import {
   TapAction,
 } from "./config";
 import { ensureFeatureEditor } from "./ha-feature-host";
+import { featureIssue } from "./feature-resolution";
 import { alertClassSuggestions } from "./alert-badge";
 import { sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
@@ -602,6 +603,12 @@ export class AreaHubCardEditor extends LitElement {
           </select>
         </label>
       </div>
+      ${(this.config.features ?? []).map((feature, index) => {
+        const issue = featureIssue(feature, index);
+        return issue
+          ? html`<div class="error" role="alert">${issue}</div>`
+          : nothing;
+      })}
       ${
         this.editorError
           ? html`<div class="error">${this.editorError}</div>`

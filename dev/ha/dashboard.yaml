@@ -57,6 +57,114 @@ views:
             features:
               - type: not-a-real-feature
               - type: light-brightness
+  - title: Feature layout
+    path: feature-layout
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Bottom all controls
+            sensor_classes: []
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Inline all controls
+            sensor_classes: []
+            features_position: inline
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Explicit controls
+            sensor_classes: []
+            features:
+              - type: area-controls
+                controls:
+                  - switch
+                  - light
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Blank middle slot
+            sensor_classes: []
+            features_position: inline
+            features:
+              - type: area-controls
+              - type: toggle
+              - type: custom:service-call
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    value_attribute: state
+                    icon: mdi:lightbulb
+                    label: "{{ value }}"
+                    tap_action:
+                      action: perform-action
+                      perform_action: light.toggle
+                      target:
+                        entity_id: light.harness_light
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Excluded fan
+            sensor_classes: []
+            exclude_entities:
+              - fan.harness_fan
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: bedroom
+            name: Empty controls
+            sensor_classes: []
+            features:
+              - type: area-controls
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Fixed blank slot
+            sensor_classes: []
+            features:
+              - type: toggle
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Auto blank slot
+            sensor_classes: []
+            grid_options:
+              rows: auto
+            features:
+              - type: toggle
+          - type: entities
+            title: Additional control inputs
+            entities:
+              - fan.harness_fan
+              - cover.harness_shutter
+              - cover.harness_blind
+              - cover.harness_curtain
+  - title: Masonry
+    path: masonry
+    type: masonry
+    cards:
+      - type: custom:area-hub-card
+        area: kitchen
+        name: A long Kitchen name that must truncate without widening this Masonry card
+      - type: custom:area-hub-card
+        area: kitchen
+        name: Kitchen with features
+        features_position: inline
+        features:
+          - type: area-controls
+          - type: custom:service-call
+            entries:
+              - type: button
+                entity_id: light.harness_light
+                value_attribute: state
+                icon: mdi:lightbulb
+                label: "{{ value }}"
+                tap_action:
+                  action: perform-action
+                  perform_action: light.toggle
+                  target:
+                    entity_id: light.harness_light
   - title: Area identity
     path: area-identity
     type: sections
