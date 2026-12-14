@@ -334,4 +334,148 @@ describe("Area Hub Card editor", () => {
     });
     editor.remove();
   });
+
+  it("edits icon source, exclusions, and presentation while preserving inactive fields", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    const original = {
+      area: "kitchen",
+      icon_state_source: "none",
+      icon_state_entity: "sensor.remote",
+      light_switch_label: "lighting_switch",
+      exclude_entities: ["light.excluded"],
+      grid_options: { rows: "auto" },
+      style_vars: { "--area-hub-card-background": "red" },
+    };
+    const events: Record<string, unknown>[] = [];
+    editor.addEventListener("config-changed", (event) =>
+      events.push((event as CustomEvent).detail.config),
+    );
+    document.body.append(editor);
+    editor.setConfig(original);
+    await editor.updateComplete;
+    expect(events).toHaveLength(0);
+    expect(
+      (
+        editor.shadowRoot?.querySelector(
+          'select[aria-label="Icon state source"]',
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe("none");
+
+    const source = editor.shadowRoot?.querySelector(
+      'select[aria-label="Icon state source"]',
+    ) as HTMLSelectElement;
+    source.value = "entity";
+    source.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(events.at(-1)).toEqual({ ...original, icon_state_source: "entity" });
+    await editor.updateComplete;
+    expect(editor.shadowRoot?.textContent).toContain("Only an on state");
+
+    const exclusions = editor.shadowRoot?.querySelectorAll("ha-selector")[3];
+    exclusions?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: ["light.excluded", "switch.labeled"] },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)).toEqual({
+      ...original,
+      icon_state_source: "entity",
+      exclude_entities: ["light.excluded", "switch.labeled"],
+    });
+    await editor.updateComplete;
+
+    const presentation = editor.shadowRoot?.querySelector(
+      'select[aria-label="Icon presentation"]',
+    ) as HTMLSelectElement;
+    presentation.value = "tinted";
+    presentation.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(events.at(-1)).toHaveProperty("icon_presentation", "tinted");
+    expect(events.at(-1)).toHaveProperty(
+      "light_switch_label",
+      "lighting_switch",
+    );
+    expect(events.at(-1)).toHaveProperty("grid_options.rows", "auto");
+    editor.remove();
+  });
+
+  it("waits for an entity before committing the entity source", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    const events: Record<string, unknown>[] = [];
+    editor.addEventListener("config-changed", (event) =>
+      events.push((event as CustomEvent).detail.config),
+    );
+    document.body.append(editor);
+    editor.setConfig({ area: "kitchen" });
+    await editor.updateComplete;
+    const source = editor.shadowRoot?.querySelector(
+      'select[aria-label="Icon state source"]',
+    ) as HTMLSelectElement;
+    source.value = "entity";
+    source.dispatchEvent(new Event("change", { bubbles: true }));
+    await editor.updateComplete;
+    expect(events).toHaveLength(0);
+    const entity = [
+      ...(editor.shadowRoot?.querySelectorAll("ha-selector") ?? []),
+    ].find(
+      (item) =>
+        "entity" in
+          ((item as HTMLElement & { selector: Record<string, unknown> })
+            .selector ?? {}) &&
+        !(
+          item as HTMLElement & {
+            selector: { entity?: { multiple?: boolean } };
+          }
+        ).selector.entity?.multiple,
+    );
+    entity?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: "sensor.remote" },
+        bubbles: true,
+      }),
+    );
+    expect(events.at(-1)).toEqual({
+      area: "kitchen",
+      icon_state_source: "entity",
+      icon_state_entity: "sensor.remote",
+    });
+    editor.remove();
+  });
+
+  it("shows registry label names and retains a missing saved label for repair", async () => {
+    const editor = (await AreaHubCard.getConfigElement()) as AreaHubCardEditor;
+    editor.hass = {
+      connection: {
+        sendMessagePromise: vi.fn(async () => [
+          { label_id: "lighting_switch", name: "Lighting switch" },
+        ]),
+        subscribeEvents: vi.fn(async () => () => {}),
+      },
+    };
+    document.body.append(editor);
+    editor.setConfig({ area: "kitchen", light_switch_label: "missing" });
+    await vi.waitFor(() =>
+      expect(editor.shadowRoot?.textContent).toContain("missing (missing)"),
+    );
+    const label = editor.shadowRoot?.querySelector(
+      'select[aria-label="Switch label"]',
+    ) as HTMLSelectElement;
+    expect(label.value).toBe("missing");
+    expect(
+      [...label.options].map((option) => option.textContent?.trim()),
+    ).toContain("Lighting switch");
+    expect(editor.shadowRoot?.textContent).toContain("light_switch_label:");
+
+    let saved: Record<string, unknown> | undefined;
+    editor.addEventListener("config-changed", (event) => {
+      saved = (event as CustomEvent).detail.config;
+    });
+    label.value = "lighting_switch";
+    label.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(saved).toEqual({
+      area: "kitchen",
+      light_switch_label: "lighting_switch",
+    });
+    editor.remove();
+  });
 });

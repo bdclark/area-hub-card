@@ -10,6 +10,8 @@ import {
   visualRows,
 } from "./config";
 import { ensureFeatureHost } from "./ha-feature-host";
+import { iconActive } from "./icon-state";
+import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
 
 export class AreaHubCard extends LitElement {
@@ -77,6 +79,17 @@ export class AreaHubCard extends LitElement {
     }
     .icon-target ha-icon {
       --mdc-icon-size: var(--area-hub-resolved-icon-size);
+    }
+    .icon-target.active {
+      color: var(--area-hub-active-icon-color);
+    }
+    .icon-target.active.tinted {
+      background: color-mix(
+        in srgb,
+        var(--area-hub-active-icon-color) 20%,
+        transparent
+      );
+      border-radius: var(--ha-border-radius-md, 4px);
     }
     .primary {
       display: block;
@@ -160,6 +173,9 @@ export class AreaHubCard extends LitElement {
   private config: AreaHubConfig | undefined;
   private _hass: unknown;
   private hostError: string | undefined;
+  private labelIds: ReadonlySet<string> | undefined;
+  private labelConnection: unknown;
+  private stopLabels: (() => void) | undefined;
 
   get hass(): unknown {
     return this._hass;
@@ -169,6 +185,32 @@ export class AreaHubCard extends LitElement {
     const old = this._hass;
     this._hass = value;
     this.requestUpdate("hass", old);
+    this.watchLabels();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.watchLabels();
+  }
+
+  override disconnectedCallback(): void {
+    this.stopLabels?.();
+    this.stopLabels = undefined;
+    this.labelConnection = undefined;
+    super.disconnectedCallback();
+  }
+
+  private watchLabels(): void {
+    if (!this.isConnected || !isRecord(this.hass)) return;
+    const connection = this.hass.connection;
+    if (!connection || connection === this.labelConnection) return;
+    this.stopLabels?.();
+    this.labelConnection = connection;
+    this.labelIds = undefined;
+    this.stopLabels = watchLabels(this.hass, (labels) => {
+      this.labelIds = labels ? new Set(labels.keys()) : undefined;
+      this.requestUpdate();
+    });
   }
 
   static async getConfigElement(): Promise<HTMLElement> {
@@ -257,6 +299,11 @@ export class AreaHubCard extends LitElement {
     const inline = positionOf(config) === "inline";
     const actionable = config.tap_action?.action === "navigate";
     const secondary = sensorSummary(config, this.hass);
+    const active = iconActive(config, this.hass, this.labelIds);
+    const color = config.icon_color ?? "primary";
+    const activeColor = color.startsWith("#")
+      ? color
+      : `var(--${color}-color, var(--primary-color))`;
     const context = {
       area_id: config.area,
       exclude_entities: config.exclude_entities ?? [],
@@ -276,7 +323,8 @@ export class AreaHubCard extends LitElement {
             @keydown=${this.onBodyKeydown}
           >
             <div
-              class="icon-target"
+              class="icon-target ${active ? "active" : ""} ${config.icon_presentation === "tinted" ? "tinted" : ""}"
+              style=${active ? `--area-hub-active-icon-color: ${activeColor}` : nothing}
               @click=${(event: Event) => event.stopPropagation()}
             >
               <ha-icon .icon=${identity.icon} aria-hidden="true"></ha-icon>

@@ -113,3 +113,42 @@ views:
               - input_number.harness_humidity
               - input_number.harness_power_a
               - input_number.harness_power_b
+  - title: Icon state
+    path: icon-state
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Area lights
+            sensor_classes: []
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Lights and labeled switches
+            sensor_classes: []
+            light_switch_label: lighting_switch
+            icon_color: blue
+            icon_presentation: tinted
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Explicit state entity
+            sensor_classes: []
+            icon_state_source: entity
+            icon_state_entity: input_boolean.harness_switch
+            exclude_entities:
+              - input_boolean.harness_switch
+            icon_color: "#0088cc"
+            icon_presentation: tinted
+          - type: custom:area-hub-card
+            area: kitchen
+            name: No active state
+            sensor_classes: []
+            icon_state_source: none
+            icon_presentation: tinted
+          - type: entities
+            title: Icon inputs
+            entities:
+              - light.harness_light
+              - switch.harness_switch
+              - input_boolean.harness_switch

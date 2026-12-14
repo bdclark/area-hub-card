@@ -1,8 +1,15 @@
 import { css, html, LitElement, nothing } from "lit";
-import { AreaHubConfig, parseConfig, positionOf } from "./config";
+import {
+  AreaHubConfig,
+  IconStateSource,
+  parseConfig,
+  positionOf,
+} from "./config";
 import { ensureFeatureEditor } from "./ha-feature-host";
 import { sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
+import { iconReferenceWarnings } from "./icon-state";
+import { watchLabels } from "./label-registry";
 
 interface EditDetail {
   subElementConfig?: { index?: number; type?: string };
@@ -40,6 +47,10 @@ export class AreaHubCardEditor extends LitElement {
   private editorError?: string;
   private numericClasses?: string[];
   private numericClassesRequested = false;
+  private draftSource: IconStateSource | undefined;
+  private labels: ReadonlyMap<string, string> | undefined;
+  private labelConnection: unknown;
+  private stopLabels: (() => void) | undefined;
 
   get hass(): unknown {
     return this._hass;
@@ -49,6 +60,7 @@ export class AreaHubCardEditor extends LitElement {
     const old = this._hass;
     this._hass = value;
     this.requestUpdate("hass", old);
+    this.watchLabels();
     if (
       this.numericClassesRequested ||
       !isRecord(value) ||
@@ -76,6 +88,7 @@ export class AreaHubCardEditor extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.watchLabels();
     void ensureFeatureEditor()
       .then(() => {
         this.editorReady = true;
@@ -87,8 +100,29 @@ export class AreaHubCardEditor extends LitElement {
       });
   }
 
+  override disconnectedCallback(): void {
+    this.stopLabels?.();
+    this.stopLabels = undefined;
+    this.labelConnection = undefined;
+    super.disconnectedCallback();
+  }
+
+  private watchLabels(): void {
+    if (!this.isConnected || !isRecord(this.hass)) return;
+    const connection = this.hass.connection;
+    if (!connection || connection === this.labelConnection) return;
+    this.stopLabels?.();
+    this.labelConnection = connection;
+    this.labels = undefined;
+    this.stopLabels = watchLabels(this.hass, (labels) => {
+      this.labels = labels;
+      this.requestUpdate();
+    });
+  }
+
   setConfig(value: unknown): void {
     this.config = parseConfig(value);
+    this.draftSource = undefined;
     this.requestUpdate();
   }
 
@@ -157,6 +191,96 @@ export class AreaHubCardEditor extends LitElement {
     )
       return;
     this.emitConfig({ ...this.config, sensor_classes: value });
+  }
+
+  private onExclusionsChanged(event: CustomEvent<{ value: unknown }>): void {
+    event.stopPropagation();
+    if (
+      !this.config ||
+      !Array.isArray(event.detail.value) ||
+      !event.detail.value.every((item) => typeof item === "string")
+    )
+      return;
+    const value = event.detail.value as string[];
+    const previous = this.config.exclude_entities ?? [];
+    if (
+      value.length === previous.length &&
+      value.every((item, index) => item === previous[index])
+    )
+      return;
+    const config = { ...this.config };
+    if (value.length) config.exclude_entities = value;
+    else if ("exclude_entities" in config) config.exclude_entities = [];
+    this.emitConfig(config);
+  }
+
+  private onStateSourceChanged(event: Event): void {
+    if (!this.config) return;
+    const value = (event.target as HTMLSelectElement).value;
+    if (value !== "area_lighting" && value !== "entity" && value !== "none")
+      return;
+    if (
+      value ===
+      (this.draftSource ?? this.config.icon_state_source ?? "area_lighting")
+    )
+      return;
+    if (value === "entity" && !this.config.icon_state_entity?.trim()) {
+      this.draftSource = "entity";
+      this.requestUpdate();
+      return;
+    }
+    this.draftSource = undefined;
+    this.emitConfig({ ...this.config, icon_state_source: value });
+  }
+
+  private onStateEntityChanged(event: CustomEvent<{ value: unknown }>): void {
+    event.stopPropagation();
+    if (!this.config) return;
+    const value = event.detail.value;
+    if (value !== null && value !== undefined && typeof value !== "string")
+      return;
+    if (value === this.config.icon_state_entity) return;
+    if (!value || !value.trim()) {
+      if ((this.draftSource ?? this.config.icon_state_source) === "entity")
+        return;
+      const config = { ...this.config };
+      delete config.icon_state_entity;
+      this.emitConfig(config);
+      return;
+    }
+    const source = this.draftSource ?? this.config.icon_state_source;
+    this.draftSource = undefined;
+    this.emitConfig({
+      ...this.config,
+      icon_state_entity: value,
+      ...(source === "entity" ? { icon_state_source: "entity" } : {}),
+    });
+  }
+
+  private onSwitchLabelChanged(event: Event): void {
+    if (!this.config) return;
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === (this.config.light_switch_label ?? "")) return;
+    const config = { ...this.config };
+    if (value) config.light_switch_label = value;
+    else delete config.light_switch_label;
+    this.emitConfig(config);
+  }
+
+  private onIconColorChanged(event: CustomEvent<{ value: unknown }>): void {
+    event.stopPropagation();
+    if (!this.config || typeof event.detail.value !== "string") return;
+    const value = event.detail.value;
+    if (value === (this.config.icon_color ?? "primary")) return;
+    this.emitConfig({ ...this.config, icon_color: value });
+  }
+
+  private onIconPresentationChanged(event: Event): void {
+    if (!this.config) return;
+    const value = (event.target as HTMLSelectElement).value;
+    if (value !== "plain" && value !== "tinted") return;
+    if (value === (this.config.icon_presentation ?? "plain")) return;
+    this.emitConfig({ ...this.config, icon_presentation: value });
   }
 
   private onFeaturesChanged(event: CustomEvent<{ features: unknown[] }>): void {
@@ -264,6 +388,111 @@ export class AreaHubCardEditor extends LitElement {
             .value=${sensorClasses}
             @value-changed=${this.onSensorClassesChanged}
           ></ha-selector>
+        </label>
+        <label>
+          Exclude entities from area scans
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${{ entity: { multiple: true } }}
+            .value=${this.config.exclude_entities ?? []}
+            @value-changed=${this.onExclusionsChanged}
+          ></ha-selector>
+        </label>
+        <label>
+          Icon state source
+          <select
+            aria-label="Icon state source"
+            .value=${this.draftSource ?? this.config.icon_state_source ?? "area_lighting"}
+            @change=${this.onStateSourceChanged}
+          >
+            <option value="area_lighting">Area lighting</option>
+            <option value="entity">Selected state entity</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        ${
+          (this.draftSource ??
+            this.config.icon_state_source ??
+            "area_lighting") === "entity"
+            ? html`<label>
+                Icon state entity
+                <ha-selector
+                  .hass=${this.hass}
+                  .selector=${{ entity: {} }}
+                  .value=${this.config.icon_state_entity ?? ""}
+                  @value-changed=${this.onStateEntityChanged}
+                ></ha-selector>
+                <span>Only an on state activates the icon.</span>
+              </label>`
+            : nothing
+        }
+        ${
+          (this.draftSource ??
+            this.config.icon_state_source ??
+            "area_lighting") === "area_lighting"
+            ? html`<label>
+                Switch label (optional)
+                <select
+                  aria-label="Switch label"
+                  @change=${this.onSwitchLabelChanged}
+                >
+                  <option value="" ?selected=${!this.config.light_switch_label}>
+                    No switch label
+                  </option>
+                  ${
+                    this.config.light_switch_label &&
+                    !this.labels?.has(this.config.light_switch_label)
+                      ? html`<option
+                          value=${this.config.light_switch_label}
+                          selected
+                        >
+                          ${this.config.light_switch_label}${
+                            this.labels ? " (missing)" : ""
+                          }
+                        </option>`
+                      : nothing
+                  }
+                  ${[...(this.labels ?? [])]
+                    .sort((a, b) => a[1].localeCompare(b[1]))
+                    .map(
+                      ([id, name]) =>
+                        html`<option
+                          value=${id}
+                          ?selected=${this.config?.light_switch_label === id}
+                        >
+                          ${name}
+                        </option>`,
+                    )}
+                </select>
+              </label>`
+            : nothing
+        }
+        ${iconReferenceWarnings(
+          this.config,
+          this.hass,
+          this.labels ? new Set(this.labels.keys()) : undefined,
+        ).map(
+          (warning) => html`<div class="error" role="alert">${warning}</div>`,
+        )}
+        <label>
+          Active icon color
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${{ ui_color: { default_color: "primary", include_state: false, include_none: false } }}
+            .value=${this.config.icon_color ?? "primary"}
+            @value-changed=${this.onIconColorChanged}
+          ></ha-selector>
+        </label>
+        <label>
+          Icon presentation
+          <select
+            aria-label="Icon presentation"
+            .value=${this.config.icon_presentation ?? "plain"}
+            @change=${this.onIconPresentationChanged}
+          >
+            <option value="plain">Plain</option>
+            <option value="tinted">Tinted</option>
+          </select>
         </label>
         <label>
           Features position

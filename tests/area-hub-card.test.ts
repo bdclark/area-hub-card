@@ -48,6 +48,14 @@ describe("Area Hub Card feature prototype", () => {
       [{ area: "kitchen", icon: [] }, "icon"],
       [{ area: "kitchen", sensor_classes: "temperature" }, "sensor_classes"],
       [{ area: "kitchen", sensor_classes: [5] }, "sensor_classes"],
+      [{ area: "kitchen", icon_state_source: "bad" }, "icon_state_source"],
+      [{ area: "kitchen", icon_state_source: "entity" }, "icon_state_entity"],
+      [{ area: "kitchen", icon_state_entity: 2 }, "icon_state_entity"],
+      [{ area: "kitchen", light_switch_label: [] }, "light_switch_label"],
+      [{ area: "kitchen", icon_color: "state" }, "icon_color"],
+      [{ area: "kitchen", icon_color: "banana" }, "icon_color"],
+      [{ area: "kitchen", icon_color: "#xyz" }, "icon_color"],
+      [{ area: "kitchen", icon_presentation: "filled" }, "icon_presentation"],
     ] as const) {
       const card = new AreaHubCard();
       expect(() => card.setConfig(config)).toThrow(field);
@@ -198,5 +206,50 @@ describe("Area Hub Card feature prototype", () => {
       );
     expect(actions).toHaveLength(1);
     expect(actions[0]?.detail).toEqual({ config, action: "tap" });
+  });
+
+  it("updates the icon presentation from state without changing feature layout", async () => {
+    const card = makeCard({
+      area: "kitchen",
+      icon_color: "#0088cc",
+      icon_presentation: "tinted",
+      features: [{ type: "area-controls" }],
+    });
+    const base = {
+      areas: { kitchen: { name: "Kitchen" } },
+      entities: { "light.kitchen": { area_id: "kitchen" } },
+      devices: {},
+    };
+    card.hass = {
+      ...base,
+      states: { "light.kitchen": { state: "off" } },
+    };
+    await card.updateComplete;
+    let target = card.shadowRoot?.querySelector(".icon-target") as HTMLElement;
+    expect(target.classList.contains("active")).toBe(false);
+    expect(target.style.getPropertyValue("--area-hub-active-icon-color")).toBe(
+      "",
+    );
+
+    card.hass = {
+      ...base,
+      states: { "light.kitchen": { state: "on" } },
+    };
+    await card.updateComplete;
+    target = card.shadowRoot?.querySelector(".icon-target") as HTMLElement;
+    expect(target.classList.contains("active")).toBe(true);
+    expect(target.classList.contains("tinted")).toBe(true);
+    expect(target.style.getPropertyValue("--area-hub-active-icon-color")).toBe(
+      "#0088cc",
+    );
+    expect(card.getGridOptions().rows).toBe(2);
+
+    card.setConfig({ area: "kitchen", icon_state_source: "none" });
+    await card.updateComplete;
+    expect(
+      card.shadowRoot
+        ?.querySelector(".icon-target")
+        ?.classList.contains("active"),
+    ).toBe(false);
   });
 });
