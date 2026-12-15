@@ -6,7 +6,8 @@ import {
   TapAction,
 } from "./config";
 import { ensureCardForm, ensureFeatureEditor } from "./ha-feature-host";
-import { customFeatureTag, featureIssue } from "./feature-resolution";
+import { FeatureDiagnostics } from "./feature-diagnostics";
+import { EditorFeatures } from "./editor-features";
 import {
   EditorConfig,
   mergeEditorChange,
@@ -46,10 +47,12 @@ export class AreaHubCardEditor extends LitElement {
 
   private config?: AreaHubConfig;
   private editorConfig?: EditorConfig;
-  private featureGeneration = 0;
-  private featureResolutionKey: string | undefined;
-  private featureTimers: ReturnType<typeof setTimeout>[] = [];
-  private missingCustom = new Set<number>();
+  private readonly featureDiagnostics = new FeatureDiagnostics(() =>
+    this.requestUpdate(),
+  );
+  private editorFeatures = new EditorFeatures([], []);
+  private editorFeaturesKey = "";
+  private projectedFeatures: readonly unknown[] | undefined;
   private _hass: unknown;
   private editorReady = false;
   private editorError?: string;
@@ -99,7 +102,8 @@ export class AreaHubCardEditor extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.resolveCustomFeatures();
+    this.featureDiagnostics.setFeatures(this.config?.features ?? []);
+    this.featureDiagnostics.connect();
     this.watchLabels();
     void Promise.all([ensureFeatureEditor(), ensureCardForm()])
       .then(() => {
@@ -113,7 +117,7 @@ export class AreaHubCardEditor extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    this.clearCustomFeatures();
+    this.featureDiagnostics.disconnect();
     this.stopLabels?.();
     this.stopLabels = undefined;
     this.labelConnection = undefined;
@@ -138,7 +142,7 @@ export class AreaHubCardEditor extends LitElement {
       JSON.stringify(value) === JSON.stringify(this.editorConfig?.saved);
     this.editorConfig = readEditorConfig(value);
     this.config = this.editorConfig.controls;
-    this.resolveCustomFeatures();
+    this.featureDiagnostics.setFeatures(this.config.features ?? []);
     if (!echoed) {
       this.draftSource = undefined;
       this.draftActions = {};
@@ -155,7 +159,7 @@ export class AreaHubCardEditor extends LitElement {
     );
     this.editorConfig = readEditorConfig(saved);
     this.config = this.editorConfig.controls;
-    this.resolveCustomFeatures();
+    this.featureDiagnostics.setFeatures(this.config.features ?? []);
     this.dispatchEvent(
       new CustomEvent("config-changed", {
         bubbles: true,
@@ -164,46 +168,6 @@ export class AreaHubCardEditor extends LitElement {
       }),
     );
     this.requestUpdate();
-  }
-
-  private clearCustomFeatures(): void {
-    this.featureResolutionKey = undefined;
-    this.featureGeneration++;
-    this.featureTimers.forEach(clearTimeout);
-    this.featureTimers = [];
-    this.missingCustom.clear();
-  }
-
-  private resolveCustomFeatures(): void {
-    const key = JSON.stringify(
-      (this.config?.features ?? []).map(
-        (feature, index) =>
-          featureIssue(feature, index) ?? customFeatureTag(feature) ?? null,
-      ),
-    );
-    if (this.featureResolutionKey === key) return;
-    this.clearCustomFeatures();
-    if (!this.isConnected) return;
-    this.featureResolutionKey = key;
-    const generation = this.featureGeneration;
-    for (const [index, feature] of (this.config?.features ?? []).entries()) {
-      if (featureIssue(feature, index)) continue;
-      const tag = customFeatureTag(feature);
-      if (!tag || customElements.get(tag)) continue;
-      this.featureTimers.push(
-        setTimeout(() => {
-          if (generation !== this.featureGeneration || customElements.get(tag))
-            return;
-          this.missingCustom.add(index);
-          this.requestUpdate();
-        }, 2000),
-      );
-      void customElements.whenDefined(tag).then(() => {
-        if (generation !== this.featureGeneration) return;
-        this.missingCustom.delete(index);
-        this.requestUpdate();
-      });
-    }
   }
 
   private displayedData: Record<string, unknown> = {};
@@ -306,7 +270,7 @@ export class AreaHubCardEditor extends LitElement {
     if (!this.config || !Array.isArray(event.detail.features)) return;
     const config: AreaHubConfig = {
       ...this.config,
-      features: event.detail.features,
+      features: this.editorFeatures.restore(event.detail.features),
     };
     if (event.detail.features.length === 0) delete config.features;
     this.emitConfig(config);
@@ -316,7 +280,8 @@ export class AreaHubCardEditor extends LitElement {
     event.stopPropagation();
     const index = event.detail.subElementConfig?.index;
     const feature = this.config?.features?.[index ?? -1];
-    if (!this.config || index === undefined || feature === undefined) return;
+    if (!this.config || index === undefined || !isRecord(feature)) return;
+    let expectedFeatures = JSON.stringify(this.config.features);
     this.dispatchEvent(
       new CustomEvent("edit-sub-element", {
         bubbles: true,
@@ -325,9 +290,14 @@ export class AreaHubCardEditor extends LitElement {
           config: feature,
           saveConfig: (newFeature: unknown) => {
             if (!this.config) return;
+            // Home Assistant detaches/reinitializes the main editor while its
+            // nested editor is open. Compare saved semantics, not display identity.
+            if (JSON.stringify(this.config.features) !== expectedFeatures)
+              return;
             const features = [...(this.config.features ?? [])];
             features[index] = newFeature;
             this.emitConfig({ ...this.config, features });
+            expectedFeatures = JSON.stringify(this.config.features);
           },
           context: {
             area_id: this.config.area,
@@ -378,6 +348,19 @@ export class AreaHubCardEditor extends LitElement {
       this.displayedSchema = schema;
       this.displayedSchemaKey = schemaKey;
     }
+    const features = this.config.features ?? [];
+    const issues = features.map((_feature, index) =>
+      this.featureDiagnostics.issue(index),
+    );
+    const projectionKey = JSON.stringify(issues);
+    if (
+      features !== this.projectedFeatures ||
+      projectionKey !== this.editorFeaturesKey
+    ) {
+      this.editorFeatures = new EditorFeatures(features, issues);
+      this.projectedFeatures = features;
+      this.editorFeaturesKey = projectionKey;
+    }
     return html`
       ${this.editorConfig?.warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       <div class="fields">
@@ -392,17 +375,13 @@ export class AreaHubCardEditor extends LitElement {
       </div>
       ${iconReferenceWarnings(this.config, this.hass, this.labels ? new Set(this.labels.keys()) : undefined).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${resolveStyleVars(this.config, this.hass).warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
-      ${(this.config.features ?? []).map((feature, index) => {
-        const issue = featureIssue(feature, index);
-        const warning =
-          issue ??
-          (this.missingCustom.has(index)
-            ? `features[${index}].type: custom feature is not registered. Load its dashboard resource or correct the type in YAML.`
-            : undefined);
-        return warning
-          ? html`<div class="error" role="alert">${warning}</div>`
-          : nothing;
-      })}
+      ${issues.map((issue, index) =>
+        issue
+          ? html`<div class="error" role="alert" data-feature-index=${index}>
+              ${issue}
+            </div>`
+          : nothing,
+      )}
       ${
         this.editorError
           ? html`<div class="error">${this.editorError}</div>`
@@ -413,7 +392,7 @@ export class AreaHubCardEditor extends LitElement {
                   area_id: this.config.area,
                   exclude_entities: this.config.exclude_entities ?? [],
                 }}
-                .features=${this.config.features ?? []}
+                .features=${this.editorFeatures.features}
                 @features-changed=${this.onFeaturesChanged}
                 @edit-detail-element=${this.onEditDetail}
               ></hui-card-features-editor>`

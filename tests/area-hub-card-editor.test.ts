@@ -4,7 +4,10 @@ import { AreaHubCard } from "../src/area-hub-card";
 import { AreaHubCardEditor } from "../src/area-hub-card-editor";
 import { change, field, form } from "./editor-form-helper";
 
+import { registerNativeFeatures } from "./ha-feature-stubs";
+
 beforeAll(() => {
+  registerNativeFeatures();
   for (const tag of ["ha-form", "hui-card-features-editor"]) {
     if (!customElements.get(tag))
       customElements.define(tag, class extends HTMLElement {});

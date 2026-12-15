@@ -4,7 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { resolveAreaIdentity } from "../src/area-identity";
 import { AreaHubCard } from "../src/area-hub-card";
 
+import { registerNativeFeatures } from "./ha-feature-stubs";
+
 beforeAll(() => {
+  registerNativeFeatures();
   if (!customElements.get("hui-card-features")) {
     customElements.define("hui-card-features", class extends HTMLElement {});
   }

@@ -10,12 +10,8 @@ import {
   positionOf,
   visualRows,
 } from "./config";
-import { ensureFeatureHost } from "./ha-feature-host";
-import {
-  areaControlsForHost,
-  customFeatureTag,
-  featureIssue,
-} from "./feature-resolution";
+import { FeatureDiagnostics } from "./feature-diagnostics";
+import { areaControlsForHost } from "./feature-resolution";
 import { iconActive } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
@@ -247,15 +243,13 @@ export class AreaHubCard extends LitElement {
 
   private config: AreaHubConfig | undefined;
   private _hass: unknown;
-  private hostError: string | undefined;
   private labelIds: ReadonlySet<string> | undefined;
   private labelConnection: unknown;
   private stopLabels: (() => void) | undefined;
   private featureGeneration = 0;
-  private featureTimers: ReturnType<typeof setTimeout>[] = [];
-  private pendingCustom = new Set<number>();
-  private missingCustom = new Set<number>();
-  private nestedFeatureErrors = new Map<number, string>();
+  private readonly featureDiagnostics = new FeatureDiagnostics(() =>
+    this.requestUpdate(),
+  );
   private appliedStyleVars: ReadonlyMap<string, string> = new Map();
 
   get hass(): unknown {
@@ -273,11 +267,13 @@ export class AreaHubCard extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.watchLabels();
-    this.resolveFeatures();
+    this.featureDiagnostics.setFeatures(this.config?.features ?? []);
+    this.featureDiagnostics.connect();
   }
 
   override disconnectedCallback(): void {
-    this.clearFeatureResolution();
+    this.featureGeneration++;
+    this.featureDiagnostics.disconnect();
     this.stopLabels?.();
     this.stopLabels = undefined;
     this.labelConnection = undefined;
@@ -309,27 +305,19 @@ export class AreaHubCard extends LitElement {
   }
 
   setConfig(value: unknown): void {
-    this.clearFeatureResolution();
+    this.featureGeneration++;
     try {
       this.config = parseConfig(value);
     } catch (error) {
       this.config = undefined;
+      this.featureDiagnostics.setFeatures([]);
       this.updateStyleVars();
       this.requestUpdate();
       throw error;
     }
-    this.hostError = undefined;
+    this.featureDiagnostics.setFeatures(this.config.features ?? []);
     this.updateStyleVars();
-    if (this.isConnected) this.resolveFeatures();
     this.requestUpdate();
-    if (this.config.features?.length) {
-      void ensureFeatureHost()
-        .then(() => this.requestUpdate())
-        .catch((error: unknown) => {
-          this.hostError = String(error);
-          this.requestUpdate();
-        });
-    }
   }
 
   private updateStyleVars(): void {
@@ -338,56 +326,6 @@ export class AreaHubCard extends LitElement {
       : new Map<string, string>();
     applyStyleVars(this, this.appliedStyleVars, next);
     this.appliedStyleVars = next;
-  }
-
-  private clearFeatureResolution(): void {
-    this.featureGeneration++;
-    for (const timer of this.featureTimers) clearTimeout(timer);
-    this.featureTimers = [];
-    this.pendingCustom.clear();
-    this.missingCustom.clear();
-    this.nestedFeatureErrors.clear();
-  }
-
-  private resolveFeatures(): void {
-    const generation = this.featureGeneration;
-    for (const [index, feature] of (this.config?.features ?? []).entries()) {
-      if (featureIssue(feature, index)) continue;
-      const tag = customFeatureTag(feature);
-      if (tag && !customElements.get(tag)) {
-        this.pendingCustom.add(index);
-        this.featureTimers.push(
-          setTimeout(() => {
-            if (
-              generation !== this.featureGeneration ||
-              customElements.get(tag)
-            )
-              return;
-            this.pendingCustom.delete(index);
-            this.missingCustom.add(index);
-            this.requestUpdate();
-          }, 2000),
-        );
-        void customElements.whenDefined(tag).then(() => {
-          if (generation !== this.featureGeneration) return;
-          this.pendingCustom.delete(index);
-          this.missingCustom.delete(index);
-          this.nestedFeatureErrors.delete(index);
-          this.requestUpdate();
-        });
-      }
-      if (
-        isRecord(feature) &&
-        feature.type === "area-controls" &&
-        !("controls" in feature)
-      ) {
-        void customElements
-          .whenDefined("hui-area-controls-card-feature")
-          .then(() => {
-            if (generation === this.featureGeneration) this.requestUpdate();
-          });
-      }
-    }
   }
 
   protected override updated(): void {
@@ -434,17 +372,17 @@ export class AreaHubCard extends LitElement {
         const error = featureElement?.shadowRoot?.querySelector(
           "hui-error-card",
         ) as (HTMLElement & { _config?: { message?: unknown } }) | undefined;
-        if (!error || this.nestedFeatureErrors.has(index)) return;
+        if (
+          !error ||
+          generation !== this.featureGeneration ||
+          !host.isConnected
+        )
+          return;
         const detail =
           typeof error._config?.message === "string"
             ? error._config.message
             : "invalid nested configuration";
-        const unknownType = detail.startsWith("Unknown type encountered:");
-        this.nestedFeatureErrors.set(
-          index,
-          `features[${index}]${unknownType ? ".type" : ""}: ${detail}; ${unknownType ? "choose a supported feature type" : "correct this feature in YAML"}.`,
-        );
-        this.requestUpdate();
+        this.featureDiagnostics.reportHostError(index, detail);
       });
     }
   }
@@ -579,11 +517,7 @@ export class AreaHubCard extends LitElement {
             features,
             (_feature, index) => index,
             (feature, index) => {
-              const issue =
-                featureIssue(feature, index) ??
-                (this.missingCustom.has(index)
-                  ? `features[${index}].type: custom feature is not registered; load its dashboard resource.`
-                  : this.nestedFeatureErrors.get(index));
+              const issue = this.featureDiagnostics.issue(index);
               return html`
                 <div
                   class="slot ${isRecord(feature) && feature.type === "area-controls" ? "area-controls" : ""} ${
@@ -602,21 +536,17 @@ export class AreaHubCard extends LitElement {
                       ? html`<div class="feature-error" role="alert">
                           ${issue}
                         </div>`
-                      : this.pendingCustom.has(index)
+                      : this.featureDiagnostics.pending(index)
                         ? nothing
-                        : this.hostError
-                          ? html`<div class="feature-error" role="alert">
-                              features[${index}]: ${this.hostError}
-                            </div>`
-                          : keyed(
-                              feature,
-                              html`<hui-card-features
-                                .hass=${this.hass}
-                                .context=${context}
-                                .features=${[areaControlsForHost(feature as Record<string, unknown>)]}
-                                .position=${positionOf(config)}
-                              ></hui-card-features>`,
-                            )
+                        : keyed(
+                            feature,
+                            html`<hui-card-features
+                              .hass=${this.hass}
+                              .context=${context}
+                              .features=${[areaControlsForHost(feature as Record<string, unknown>)]}
+                              .position=${positionOf(config)}
+                            ></hui-card-features>`,
+                          )
                   }
                 </div>
               `;
