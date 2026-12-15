@@ -50,7 +50,5 @@ jobs:
         if: failure()
         with:
           name: ha-harness-failures
-          path: |
-            test-results/ha/
-            test-results/ha-browser/
+          path: test-results/ha/
           retention-days: 7

@@ -12,7 +12,9 @@ class CommandTests(unittest.TestCase):
         self.environment = self.enterContext(patch.object(run, "environment"))
         context = MagicMock()
         context.__enter__.return_value = SimpleNamespace(
-            descriptor=Path("/tmp/private-session.json"), url="http://localhost:1234"
+            descriptor=Path("/tmp/private-session.json"),
+            url="http://localhost:1234",
+            output=Path("/tmp/owned-run"),
         )
         self.environment.return_value = context
         self.consume = self.enterContext(patch.object(run, "consume"))
@@ -26,6 +28,7 @@ class CommandTests(unittest.TestCase):
         self.invoke("test")
         self.environment.assert_called_once_with("test", run.VERSIONS["baseline"])
         self.assertIn("--project=chromium", self.consume.call_args.args[0])
+        self.assertIn("--output=/tmp/owned-run/browser", self.consume.call_args.args[0])
 
     def test_current_pin_and_browser_flags_are_forwarded_separately(self):
         self.invoke("test", "--ha", "current", "--", "--headed", "--grep", "editor")

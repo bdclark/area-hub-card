@@ -12,7 +12,6 @@ export default defineConfig({
     { name: "serve", testMatch: "serve.spec.ts" },
   ],
   expect: { timeout: 15_000 },
-  outputDir: "../../test-results/ha-browser",
   reporter: "list",
   use: {
     browserName: "chromium",

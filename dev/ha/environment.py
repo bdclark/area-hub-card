@@ -25,13 +25,13 @@ VERSIONS = json.loads((DIRECTORY / "versions.json").read_text())
 class Session:
     descriptor: Path
     url: str
+    output: Path
 
 
 def prepare(config):
     shutil.copyfile(DIRECTORY / "configuration.yaml", config / "configuration.yaml")
     www = config / "www"
     shutil.copytree(DIRECTORY / "www", www, ignore=shutil.ignore_patterns("*.js"))
-    shutil.copyfile(ROOT / "dist/area-hub-card.js", www / "area-hub-card.js")
     version = VERSIONS["custom_card_features"]
     url = f"https://raw.githubusercontent.com/Nerwyn/custom-card-features/{version}/dist/custom-card-features.min.js"
     with urlopen(url, timeout=60) as response:
@@ -98,14 +98,26 @@ def environment(mode, version):
                 ],
                 text=True,
             ).strip()
-        print("Building the production artifact", flush=True)
-        consume(["npm", "run", "build"], ROOT)
         temporary = TemporaryDirectory(prefix=f"area-hub-{mode}-")
         summary["temporary_files_removed"] = False
         directory = Path(temporary.name)
         config = directory / "config"
         config.mkdir()
         prepare(config)
+        print(
+            "Building the production artifact in the private session directory",
+            flush=True,
+        )
+        consume(
+            [
+                "node",
+                "--experimental-strip-types",
+                "dev/ha/build.ts",
+                str(directory / "build"),
+                str(config / "www"),
+            ],
+            ROOT,
+        )
         ha = HATestContainer(
             version=version,
             config_path=config,
@@ -140,7 +152,7 @@ def environment(mode, version):
                     state="ready", url=session["url"], session_file=str(descriptor)
                 )
                 report()
-                yield Session(descriptor=descriptor, url=session["url"])
+                yield Session(descriptor=descriptor, url=session["url"], output=output)
                 summary["state"] = "completed"
             except BaseException:
                 try:

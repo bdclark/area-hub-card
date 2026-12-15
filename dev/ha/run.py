@@ -33,10 +33,11 @@ def main():
             ):
                 arguments = ["--project=chromium", *arguments]
             command = [
-                "npx",
-                "playwright",
+                "node",
+                "node_modules/@playwright/test/cli.js",
                 "test",
                 "--config=e2e/ha/playwright.config.ts",
+                f"--output={session.output / 'browser'}",
                 *arguments,
             ]
         else:

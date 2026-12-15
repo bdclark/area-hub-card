@@ -7,7 +7,7 @@ import {
   readSession,
   type Session,
 } from "./session.ts";
-import { watchCard } from "./watch.ts";
+import { watchCard } from "./build.ts";
 
 export async function openManualSession(session: Session) {
   const browser = await chromium.launch({

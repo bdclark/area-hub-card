@@ -63,7 +63,8 @@ there is no background service or separate down command.
 A build watcher stages each successful card rebuild atomically into HA's
 `/local/area-hub-card.js`. Refresh the dashboard to load it. Failed rebuilds leave
 the last successful module available. Rebuilding does not reset HA or your edits.
-The watcher builds in its own temporary directory, separately from `dist`.
+Initial builds and watched rebuilds both use private directories, separately
+from `dist`, so another session or `npm run dev` cannot replace their artifacts.
 Changes to harness configuration, dashboards, or the verification module require
 restarting the session. To keep a manually edited card, copy its YAML before exit.
 
@@ -113,15 +114,15 @@ physical screen-reader checks or actual browser-zoom acceptance.
 
 Rapid automated navigation disables HA view transitions in that browser context;
 serve retains normal animations. Both modes block service workers to avoid
-activation reloads and stale resources in disposable sessions. Browser traces are disabled because they can
-capture authentication state. The session descriptor containing the temporary
+activation reloads and stale resources in disposable sessions. Browser traces
+are disabled because they can capture authentication state. The session descriptor containing the temporary
 API token is owner-only and is deleted with the environment.
 
 Each invocation prints its report path under `test-results/ha/<mode>-<run-id>/`.
 The credential-free `lifecycle.json` records version, lifecycle state, container
 ID, session path, and cleanup outcomes. Failure logs are retained there when HA
-is available. Browser failure screenshots/context are under
-`test-results/ha-browser/`. These artifacts are ignored by Git.
+is available. Browser failure screenshots/context are under the run’s `browser/`
+directory. These artifacts are ignored by Git.
 
 To verify browser-command failure cleanup deliberately:
 
@@ -131,8 +132,10 @@ npm run test:e2e -- -- --project=missing
 
 That command should fail while reporting both `container_removed: true` and
 `temporary_files_removed: true`. Normal completion or browser close reports
-`completed`; Ctrl-C reports `interrupted` and exits 130. Startup and setup failures
-also go through cleanup, and incomplete cleanup fails the command. On Linux,
+`completed`; Ctrl-C reports `interrupted` and exits 130. Shutdown allows
+Playwright’s bounded browser cleanup to finish before forcing the runner to exit.
+An unresponsive browser can take about 30 seconds to terminate. Startup and setup
+failures also go through cleanup, and incomplete cleanup fails the command. On Linux,
 root-owned bind-mount files may require a short-lived, network-disabled container
 to restore ownership of this run's temporary directory before deletion.
 Uncatchable termination such as SIGKILL cannot run normal cleanup handlers.

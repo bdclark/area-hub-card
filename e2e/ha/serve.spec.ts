@@ -3,7 +3,7 @@ import { stat, utimes } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { dashboardUrl, readSession } from "../../dev/ha/session.ts";
 import { openManualSession } from "../../dev/ha/serve.ts";
-import { watchCard } from "../../dev/ha/watch.ts";
+import { watchCard } from "../../dev/ha/build.ts";
 import { openCardEditor, saveName } from "./editor.ts";
 import { resetEditor } from "./test-session.ts";
 
