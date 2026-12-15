@@ -32,6 +32,8 @@ export class AreaHubCard extends LitElement {
       );
     }
     .layout {
+      /* Match HA's tile container: the row height includes the card border. */
+      margin: calc(-1 * var(--ha-card-border-width, 1px));
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px 10px;

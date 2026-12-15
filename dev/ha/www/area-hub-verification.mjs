@@ -214,6 +214,16 @@ class Verification extends HTMLElement {
           slots.length === n && card.getGridOptions().rows === rows,
           `${position} ${n} slots and grid`,
         );
+        if (n === 0) {
+          const surface = shadow.querySelector("ha-card");
+          check(
+            Math.abs(
+              surface.getBoundingClientRect().height -
+                main.getBoundingClientRect().height,
+            ) < 0.1,
+            `${position} no features has no extra border height`,
+          );
+        }
         if (position === "inline" && n)
           check(
             Math.abs(

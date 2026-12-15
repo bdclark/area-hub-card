@@ -655,3 +655,99 @@ views:
                   - type: button
                     entity_id: light.harness_light
                     icon: mdi:lightbulb
+
+  - title: Compact sizing
+    path: compact-sizing
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Area Hub fixed
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Area Hub auto
+            grid_options:
+              columns: 6
+              rows: auto
+          - type: area
+            area: kitchen
+            name: HA compact fixed
+            display_type: compact
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: area
+            area: kitchen
+            name: HA compact auto
+            display_type: compact
+            grid_options:
+              columns: 6
+              rows: auto
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Primary only fixed
+            sensor_classes: []
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Primary only auto
+            sensor_classes: []
+            grid_options:
+              columns: 6
+              rows: auto
+          - type: custom:area-hub-card
+            area: kitchen
+            name: No border fixed
+            style_vars:
+              --ha-card-border-width: 0px
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: custom:area-hub-card
+            area: kitchen
+            name: No border auto
+            style_vars:
+              --ha-card-border-width: 0px
+            grid_options:
+              columns: 6
+              rows: auto
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Thick border fixed
+            style_vars:
+              --ha-card-border-width: 3px
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Thick border auto
+            style_vars:
+              --ha-card-border-width: 3px
+            grid_options:
+              columns: 6
+              rows: auto
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Larger content auto
+            style_vars:
+              --area-hub-card-icon-container-size: 72px
+              --area-hub-card-primary-font-size: 28px
+            grid_options:
+              columns: 6
+              rows: auto
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Taller minimum auto
+            style_vars:
+              --area-hub-card-main-row-min-height: 80px
+            grid_options:
+              columns: 6
+              rows: auto
