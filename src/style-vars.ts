@@ -64,6 +64,10 @@ export function resolveStyleVars(
         rendered = renderTemplate(
           hass as unknown as Parameters<typeof renderTemplate>[0],
           configured,
+          undefined,
+          // Detection above includes line breaks; the package's default check
+          // does not, so let the template engine parse the detected template.
+          false,
         );
       } else if (/{{.*?}}|{%.*?%}/s.test(configured)) {
         continue;

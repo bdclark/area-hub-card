@@ -416,6 +416,15 @@ views:
             sensor_classes: []
           - type: custom:area-hub-card
             area: kitchen
+            name: Multiline border
+            sensor_classes: []
+            style_vars:
+              --area-hub-card-border-color: |-
+                {{
+                  'red' if is_state('binary_sensor.harness_a_door', 'on') else None
+                }}
+          - type: custom:area-hub-card
+            area: kitchen
             name: Invalid color
             sensor_classes: []
             style_vars:

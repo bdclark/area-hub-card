@@ -40,6 +40,7 @@ export class AreaHubCardEditor extends LitElement {
     }
     .error {
       color: var(--error-color, #db4437);
+      margin-bottom: 16px;
     }
   `;
 

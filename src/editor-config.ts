@@ -69,7 +69,7 @@ export function readEditorConfig(value: unknown): EditorConfig {
   for (const key of Object.keys(value)) {
     if (!supported.has(key))
       warnings.push(
-        `${key}: unknown option; remove or correct this key in YAML. Its value is preserved.`,
+        `${key}: unknown option; remove or correct this key in YAML.`,
       );
   }
   return { saved: value, controls, invalid, warnings };

@@ -164,8 +164,46 @@ describe("per-card styling", () => {
     expect(renderTemplate).toHaveBeenCalledWith(
       expect.objectContaining({ states: expect.any(Object) }),
       template,
+      undefined,
+      false,
     );
   });
+
+  it.each([
+    "{{\n 'red' if is_state('binary_sensor.light', 'on') else None\n}}",
+    "{%\n if is_state('binary_sensor.light', 'on')\n%}red{% endif %}",
+  ])(
+    "renders multiline templates and removes stale values when state changes: %s",
+    (template) => {
+      // Model the dependency's single-line detection so this fails if its default
+      // validation is accidentally enabled again. The live HA check uses the engine.
+      vi.mocked(renderTemplate).mockImplementation(
+        (hass, source, _context, validate = true) => {
+          if (validate && !/{{.*?}}|{%.*?%}/.test(source)) return source;
+          return hass.states["binary_sensor.light"]?.state === "on"
+            ? "red"
+            : "";
+        },
+      );
+      const card = new AreaHubCard();
+      const config = {
+        area: "kitchen",
+        style_vars: {
+          "--area-hub-card-border-color": template,
+          "--feature-height": "56px",
+        },
+      };
+      card.setConfig(config);
+      for (const state of ["on", "off", "on"]) {
+        card.hass = { states: { "binary_sensor.light": { state } } };
+        expect(
+          card.style.getPropertyValue("--area-hub-card-border-color"),
+        ).toBe(state === "on" ? "red" : "");
+        expect(card.style.getPropertyValue("--feature-height")).toBe("56px");
+      }
+      expect(config.style_vars["--area-hub-card-border-color"]).toBe(template);
+    },
+  );
 
   it("keeps rendering after template errors and rejects card-owned booleans", async () => {
     vi.mocked(renderTemplate)

@@ -86,9 +86,8 @@ export function parseConfig(value: unknown): AreaHubConfig {
   }
   if (
     "icon_state_source" in value &&
-    !["area_lighting", "entity", "none"].includes(
-      String(value.icon_state_source),
-    )
+    (typeof value.icon_state_source !== "string" ||
+      !["area_lighting", "entity", "none"].includes(value.icon_state_source))
   ) {
     throw new Error("Area Hub Card: icon_state_source is invalid");
   }
@@ -158,9 +157,8 @@ export function parseConfig(value: unknown): AreaHubConfig {
     const action = value[field];
     if (
       !isRecord(action) ||
-      !["none", "navigate", "url", "perform-action"].includes(
-        String(action.action),
-      )
+      typeof action.action !== "string" ||
+      !["none", "navigate", "url", "perform-action"].includes(action.action)
     ) {
       throw new Error(`Area Hub Card: ${field} has an invalid action`);
     }
