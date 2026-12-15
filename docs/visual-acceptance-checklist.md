@@ -1,12 +1,12 @@
 # Visual and accessibility acceptance
 
-Use this checklist on Home Assistant 2026.5.0 and the harness's current pinned release, with Custom Card Features 4.11.3 installed separately. It covers AH-05, AH-06, AH-08, AH-09, AH-11, AH-13, and AH-14. Record the version, browser, theme, actual browser zoom, and any failures. A DOM accessibility inspection does not complete the physical screen-reader check.
+Use this checklist on Home Assistant 2026.5.0 and the harness's current pinned release, with Custom Card Features 4.11.3 installed separately. Record the version, browser, theme, actual browser zoom, and any failures. A DOM accessibility inspection does not complete the physical screen-reader check.
 
 ## Preparation
 
-1. Start the development server and both Home Assistant containers using the README instructions. Existing containers need a restart after adding the verification resource to `configuration.yaml`.
-2. Assign the registered light, switch, fan, covers, numeric sensors, and binary sensors to Kitchen. Preserve each instance's original helper states and appearance settings so they can be restored afterward.
-3. Open **Area Hub Lab → Visual acceptance**. The development-only `/local/area-hub-verification.mjs` module renders real Area Hub cards with current Home Assistant state and installed features. It is not part of the production bundle. Increment its resource URL version after changing it to avoid browser module caching.
+1. Start `npm run ha:serve` using the [harness instructions](../dev/ha/README.md). Use `--ha current` for the other pinned version; each invocation starts fresh.
+2. Fixture entities, area assignments, labels, and initial helper states are prepared automatically. Preserve any manual changes you want to retain before closing the browser.
+3. Open **Area Hub Lab → Visual acceptance**. The development-only `/local/area-hub-verification.mjs` module renders real Area Hub cards with current Home Assistant state and installed features. It is not part of the production bundle. Restart the harness after changing this module.
 
 ## Computed styles and natural layout
 

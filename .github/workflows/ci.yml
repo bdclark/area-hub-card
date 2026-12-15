@@ -22,3 +22,35 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.8.22"
+          python-version: "3.13"
+      - run: npm ci
+      - run: uv sync --locked
+      - run: npm run lint:python
+      - run: npm run format:python:check
+      - run: npm run test:harness
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: xvfb-run -a npm run test:ha:serve
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ha-harness-failures
+          path: |
+            test-results/ha/
+            test-results/ha-browser/
+          retention-days: 7
