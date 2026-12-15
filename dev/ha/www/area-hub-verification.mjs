@@ -1,0 +1,297 @@
+// Development-only dashboard panel. Uses the installed production card and HA features.
+const properties = [
+  ["primary-font-size", ".primary", "fontSize", "18px", "red"],
+  ["primary-font-weight", ".primary", "fontWeight", "600", "no-weight"],
+  ["primary-color", ".primary", "color", "rgb(0, 136, 204)", "16px"],
+  ["secondary-font-size", ".secondary", "fontSize", "16px", "red"],
+  ["secondary-font-weight", ".secondary", "fontWeight", "600", "no-weight"],
+  ["secondary-color", ".secondary", "color", "rgb(0, 136, 204)", "16px"],
+  ["icon-size", ".icon-target ha-icon", "--mdc-icon-size", "30px", "red"],
+  ["icon-container-size", ".icon-target", "width", "44px", "red"],
+  ["main-row-min-height", ".main", "minHeight", "72px", "red"],
+  [
+    "background",
+    "ha-card",
+    "backgroundImage",
+    "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "bad-background",
+  ],
+  ["border-color", "ha-card", "borderTopColor", "rgb(255, 0, 0)", "16px"],
+];
+const button = (height) => ({
+  type: "custom:service-call",
+  ...(height
+    ? {
+        styles: `:host { --feature-height: ${height}px; height: ${height}px; }`,
+      }
+    : {}),
+  entries: [
+    {
+      type: "button",
+      entity_id: "light.harness_light",
+      icon: "mdi:lightbulb",
+      label: "Light",
+      tap_action: {
+        action: "perform-action",
+        perform_action: "light.toggle",
+        target: { entity_id: "light.harness_light" },
+      },
+    },
+  ],
+});
+const settle = async () => {
+  await new Promise((r) => setTimeout(r, 350));
+};
+class Verification extends HTMLElement {
+  setConfig() {}
+  set hass(value) {
+    this._hass = value;
+    for (const card of this.cards ?? []) card.hass = value;
+    if (!this.ready) this.mount();
+  }
+  async mount() {
+    this.ready = true;
+    await customElements.whenDefined("area-hub-card");
+    this.innerHTML = `<style>
+      area-hub-verification { display:block; padding:16px; box-sizing:border-box; }
+      area-hub-verification .fixtures { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; }
+      area-hub-verification section { min-width:0; }
+      area-hub-verification area-hub-card { display:block; }
+      area-hub-verification button,area-hub-verification select { margin:8px; padding:8px; }
+      area-hub-verification pre { white-space:pre-wrap; }
+    </style><h1>Visual acceptance</h1><p>Real Home Assistant state and installed features. Run checks after features finish loading. Use browser zoom and Home Assistant theme controls for visual checks.</p>
+    <button id="checks">Run computed checks</button><label>Fixture width <select id="width"><option value="100%">Full</option><option value="320px">320 px</option><option value="240px">240 px</option></select></label><pre role="status">Ready</pre><div class="fixtures"></div>`;
+    this.cards = [];
+    this.cases = [];
+    const root = this.querySelector(".fixtures");
+    this.add = (name, config = {}, inherited = {}) => {
+      const section = document.createElement("section");
+      const heading = document.createElement("h2");
+      heading.textContent = name;
+      const container = document.createElement("div");
+      for (const [key, value] of Object.entries(inherited))
+        container.style.setProperty(key, value);
+      const card = document.createElement("area-hub-card");
+      card.setConfig({
+        type: "custom:area-hub-card",
+        area: "kitchen",
+        name,
+        ...config,
+      });
+      card.hass = this._hass;
+      container.append(card);
+      section.append(heading, container);
+      root.append(section);
+      this.cards.push(card);
+      return { card, container };
+    };
+    const longName =
+      "A very long Kitchen name that should truncate without wrapping";
+    this.add(longName, {
+      alert_classes: ["door", "motion"],
+      tap_action: {
+        action: "navigate",
+        navigation_path: "/area-hub-lab/actions",
+      },
+      icon_tap_action: {
+        action: "navigate",
+        navigation_path: "/area-hub-lab/actions",
+      },
+    });
+    this.add("Readable alert", { alert_classes: ["door", "motion"] });
+    for (const position of ["bottom", "inline"])
+      for (let n = 0; n <= 5; n++) {
+        const { card } = this.add(`${position} ${n}`, {
+          features_position: position,
+          features: Array.from({ length: n }, (_, i) =>
+            i === 0 ? { type: "area-controls" } : button(),
+          ),
+        });
+        this.cases.push({ card, position, n });
+      }
+    for (const position of ["bottom", "inline"])
+      for (const height of [24, 80]) {
+        const { card } = this.add(`${position} auto ${height}px`, {
+          features_position: position,
+          grid_options: { rows: "auto" },
+          features: [button(height)],
+        });
+        this.cases.push({ card, position, height });
+      }
+    this.styles = [];
+    for (const [key, selector, property, valid, invalid] of properties) {
+      const full = `--area-hub-card-${key}`;
+      const value = { ...Object.fromEntries([[full, valid]]) };
+      const a = this.add(`${key} valid`, { style_vars: value });
+      const b = this.add(`${key} rejected`, {
+        style_vars: { [full]: invalid },
+      });
+      this.styles.push({ key: full, selector, property, valid, invalid, a, b });
+    }
+    this.fallback = this.add(
+      "Border fallback",
+      {
+        style_vars: {
+          "--area-hub-card-border-color":
+            "{{ 'red' if is_state('binary_sensor.harness_a_door', 'on') else None }}",
+        },
+      },
+      { "--area-hub-card-border-color": "blue", "--divider-color": "gray" },
+    );
+    this.querySelector("#width").onchange = (event) => {
+      for (const section of root.children)
+        section.style.maxWidth = event.target.value;
+    };
+    this.querySelector("#checks").onclick = () => this.run();
+  }
+  async run() {
+    this.querySelector("#checks").disabled = true;
+    this.querySelector("pre").textContent = "Running…";
+    const results = [];
+    const check = (ok, label, details = "") =>
+      results.push(
+        `${ok ? "PASS" : "FAIL"} ${label}${details ? " — " + details : ""}`,
+      );
+    const read = (card, selector, property) => {
+      const el = card.shadowRoot.querySelector(selector);
+      if (!el) return "MISSING";
+      const css = getComputedStyle(el);
+      return property.startsWith("--")
+        ? css.getPropertyValue(property).trim()
+        : css[property];
+    };
+    for (const { key, selector, property, valid, a, b } of this.styles) {
+      await a.card.updateComplete;
+      await b.card.updateComplete;
+      await settle();
+      check(
+        read(a.card, selector, property) === valid,
+        `${key} concrete`,
+        read(a.card, selector, property),
+      );
+      check(
+        !b.card.style.getPropertyValue(key),
+        `${key} rejected override removed`,
+      );
+      const fallback = read(b.card, selector, property);
+      a.container.style.setProperty(key, "initial");
+      await settle();
+      check(
+        read(a.card, selector, property) === valid,
+        `${key} instance takes precedence`,
+      );
+      a.container.style.removeProperty(key);
+      b.container.style.setProperty(key, valid);
+      await settle();
+      check(
+        read(b.card, selector, property) === valid,
+        `${key} inherited theme fallback`,
+        read(b.card, selector, property),
+      );
+      b.container.style.removeProperty(key);
+      await settle();
+      check(
+        read(b.card, selector, property) === fallback,
+        `${key} Home Assistant fallback restored`,
+      );
+    }
+    for (const { card, position, n, height } of this.cases) {
+      await card.updateComplete;
+      await settle();
+      const shadow = card.shadowRoot,
+        main = shadow.querySelector(".main"),
+        layout = shadow.querySelector(".layout"),
+        slots = [...shadow.querySelectorAll(".slot")];
+      const rect = card.getBoundingClientRect();
+      check(
+        card.scrollWidth <= card.clientWidth + 1,
+        `${position} ${n ?? height} no card overflow`,
+      );
+      if (n !== undefined) {
+        const rows =
+          position === "bottom" ? 1 + n : 1 + Math.ceil(Math.max(0, n - 1) / 2);
+        check(
+          slots.length === n && card.getGridOptions().rows === rows,
+          `${position} ${n} slots and grid`,
+        );
+        if (position === "inline" && n)
+          check(
+            Math.abs(
+              main.getBoundingClientRect().width -
+                slots[0].getBoundingClientRect().width,
+            ) < 1,
+            `${position} ${n} equal first slots`,
+          );
+      }
+      if (height) {
+        const feature = slots[0].querySelector("hui-card-features");
+        const descendants = [];
+        const walk = (root) => {
+          for (const el of root.querySelectorAll("*")) {
+            if (el.tagName === "SERVICE-CALL") descendants.push(el);
+            if (el.shadowRoot) walk(el.shadowRoot);
+          }
+        };
+        if (feature.shadowRoot) walk(feature.shadowRoot);
+        const rendered = descendants[0]?.getBoundingClientRect().height;
+        check(
+          Math.abs(rendered - height) < 1,
+          `${position} requested ${height}px genuinely rendered`,
+          String(rendered),
+        );
+        check(
+          layout.getBoundingClientRect().bottom <= rect.bottom + 1,
+          `${position} auto ${height}px contained`,
+        );
+      }
+    }
+    const { card, container } = this.fallback;
+    const border = () => read(card, "ha-card", "borderTopColor");
+    const initial = this._hass;
+    // Only the local fixture's frontend snapshot changes; no HA service is called.
+    for (const state of ["on", "off", "on"]) {
+      card.hass = {
+        ...initial,
+        states: {
+          ...initial.states,
+          "binary_sensor.harness_a_door": {
+            ...initial.states["binary_sensor.harness_a_door"],
+            state,
+          },
+        },
+      };
+      await card.updateComplete;
+      await settle();
+      const expected = state === "on" ? "rgb(255, 0, 0)" : "rgb(0, 0, 255)";
+      check(
+        border() === expected,
+        `border ${state} instance/theme transition`,
+        border(),
+      );
+    }
+    card.hass = {
+      ...initial,
+      states: {
+        ...initial.states,
+        "binary_sensor.harness_a_door": {
+          ...initial.states["binary_sensor.harness_a_door"],
+          state: "off",
+        },
+      },
+    };
+    container.style.removeProperty("--area-hub-card-border-color");
+    await card.updateComplete;
+    await settle();
+    check(
+      border() === "rgb(128, 128, 128)",
+      "border Home Assistant fallback",
+      border(),
+    );
+    container.style.setProperty("--area-hub-card-border-color", "blue");
+    card.hass = initial;
+    this.querySelector("pre").textContent =
+      `${results.filter((x) => x.startsWith("PASS")).length}/${results.length} checks passed\n${results.join("\n")}`;
+    this.querySelector("#checks").disabled = false;
+  }
+}
+customElements.define("area-hub-verification", Verification);

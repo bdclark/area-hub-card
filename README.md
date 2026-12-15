@@ -22,6 +22,8 @@ The fixture registers `http://localhost:4000/area-hub-card.js` and `/local/custo
 
 The downloaded Custom Features Row file is ignored by Git and is not bundled into Area Hub Card. Updating the current verification version requires changing the pinned `ha-current` image in `compose.yaml`; keep the baseline pinned to 2026.5.0.
 
+The **Visual acceptance** and **Sections acceptance** lab views provide repeatable browser checks for styling, feature geometry, and fixed versus automatic sizing. Follow the [visual and accessibility checklist](docs/visual-acceptance-checklist.md), including its separate physical screen-reader and browser zoom checks, before V1 sign-off. The verification module is a development dashboard resource and is not bundled into the installed card.
+
 For a production-style local artifact, run `npm run build` and copy `dist/area-hub-card.js` into Home Assistant's `www` directory. The file is served there as `/local/area-hub-card.js`; add that path as a JavaScript module dashboard resource. The `dist/` directory is git-ignored.
 
 The card can be loaded with:

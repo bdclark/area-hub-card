@@ -1,4 +1,9 @@
 views:
+  - title: Visual acceptance
+    path: visual-acceptance
+    type: panel
+    cards:
+      - type: custom:area-hub-verification
   - title: Feature host
     path: feature-host
     type: sections
@@ -420,3 +425,224 @@ views:
             entities:
               - input_boolean.harness_a_door
               - binary_sensor.harness_a_door
+
+  - title: Sections acceptance
+    path: sections-acceptance
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 0 fixed"
+            features_position: bottom
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 1 fixed"
+            features_position: bottom
+            features:
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 2 fixed"
+            features_position: bottom
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 3 fixed"
+            features_position: bottom
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 4 fixed"
+            features_position: bottom
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 5 fixed"
+            features_position: bottom
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 0 fixed"
+            features_position: inline
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 1 fixed"
+            features_position: inline
+            features:
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 2 fixed"
+            features_position: inline
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 3 fixed"
+            features_position: inline
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 4 fixed"
+            features_position: inline
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 5 fixed"
+            features_position: inline
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+              - type: area-controls
+                controls: [light, switch]
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 24px fixed"
+            features_position: bottom
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 24px; height: 24px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 24px auto"
+            features_position: bottom
+            grid_options:
+              rows: auto
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 24px; height: 24px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 80px fixed"
+            features_position: bottom
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 80px; height: 80px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "bottom 80px auto"
+            features_position: bottom
+            grid_options:
+              rows: auto
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 80px; height: 80px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 24px fixed"
+            features_position: inline
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 24px; height: 24px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 24px auto"
+            features_position: inline
+            grid_options:
+              rows: auto
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 24px; height: 24px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 80px fixed"
+            features_position: inline
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 80px; height: 80px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb
+          - type: custom:area-hub-card
+            area: kitchen
+            name: "inline 80px auto"
+            features_position: inline
+            grid_options:
+              rows: auto
+            features:
+              - type: custom:service-call
+                styles: ":host { --feature-height: 80px; height: 80px; }"
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    icon: mdi:lightbulb

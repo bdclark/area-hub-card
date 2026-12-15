@@ -180,6 +180,8 @@ lovelace:
       type: module
     - url: /local/custom-card-features.min.js
       type: module
+    - url: /local/area-hub-verification.mjs?v=3
+      type: module
   dashboards:
     area-hub-lab:
       mode: yaml
