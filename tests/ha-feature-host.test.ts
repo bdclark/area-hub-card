@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi } from "vitest";
-import { ensureFeatureEditor } from "../src/ha-feature-host";
+import { ensureCardForm, ensureFeatureEditor } from "../src/ha-feature-host";
 
 describe("Home Assistant feature editor loading", () => {
   it("loads the Area Card editor when the feature host registered first", async () => {
@@ -34,6 +34,41 @@ describe("Home Assistant feature editor loading", () => {
       expect(customElements.get("hui-card-features-editor")).toBeDefined();
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("loads ha-form even if the feature editor has registered independently", async () => {
+    if (!customElements.get("hui-card-features-editor"))
+      customElements.define(
+        "hui-card-features-editor",
+        class extends HTMLElement {},
+      );
+    if (!customElements.get("hui-area-card"))
+      customElements.define(
+        "hui-area-card",
+        class extends HTMLElement {
+          static async getConfigElement(): Promise<HTMLElement> {
+            return document.createElement("div");
+          }
+        },
+      );
+    const areaClass = customElements.get(
+      "hui-area-card",
+    ) as CustomElementConstructor & {
+      getConfigElement: () => Promise<HTMLElement>;
+    };
+    const load = vi
+      .spyOn(areaClass, "getConfigElement")
+      .mockImplementation(async () => {
+        customElements.define("ha-form", class extends HTMLElement {});
+        return document.createElement("div");
+      });
+    try {
+      await ensureCardForm();
+      expect(load).toHaveBeenCalledOnce();
+      expect(customElements.get("ha-form")).toBeDefined();
+    } finally {
+      load.mockRestore();
     }
   });
 });

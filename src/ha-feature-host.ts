@@ -48,3 +48,15 @@ export async function ensureFeatureEditor(): Promise<void> {
   await areaClass.getConfigElement();
   await customElements.whenDefined("hui-card-features-editor");
 }
+
+export async function ensureCardForm(): Promise<void> {
+  if (customElements.get("ha-form")) return;
+  await ensureAreaCard();
+  const areaClass = customElements.get(
+    "hui-area-card",
+  ) as CustomElementConstructor & {
+    getConfigElement?: () => Promise<HTMLElement>;
+  };
+  await areaClass.getConfigElement?.();
+  await customElements.whenDefined("ha-form");
+}

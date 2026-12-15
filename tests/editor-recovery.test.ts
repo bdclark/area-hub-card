@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AreaHubCardEditor } from "../src/area-hub-card-editor";
 import { parseConfig } from "../src/config";
+import { change, field } from "./editor-form-helper";
 
 beforeAll(() => {
   if (!customElements.get("hui-card-features-editor"))
@@ -52,15 +53,8 @@ describe("editor validation and recovery", () => {
     expect(warnings(editor)).not.toContain("grid_options");
     expect(warnings(editor)).not.toContain("visibility");
     expect(changes).toHaveLength(0);
-    expect(
-      editor.shadowRoot?.querySelector<HTMLElement>('[data-field="icon_color"]')
-        ?.hidden,
-    ).toBe(true);
-    const name = editor.shadowRoot?.querySelector<HTMLInputElement>(
-      '[aria-label="Name"]',
-    );
-    name!.value = "Lounge";
-    name!.dispatchEvent(new Event("change"));
+    expect(field(editor, "icon_color")).toBeUndefined();
+    change(editor, { name: "Lounge" });
     expect(changes.at(-1)).toEqual({ ...config, name: "Lounge" });
     expect(config).toEqual(snapshot);
     expect(() => parseConfig(config)).toThrow("sensor_classes");
@@ -73,10 +67,7 @@ describe("editor validation and recovery", () => {
     editor.setConfig(repaired);
     await editor.updateComplete;
     expect(warnings(editor)).toBe("");
-    expect(
-      editor.shadowRoot?.querySelector<HTMLElement>('[data-field="icon_color"]')
-        ?.hidden,
-    ).toBe(false);
+    expect(field(editor, "icon_color")).toBeDefined();
     expect(changes).toHaveLength(1);
   });
 
@@ -108,14 +99,7 @@ describe("editor validation and recovery", () => {
       "config-changed",
       (event) => (saved = (event as CustomEvent).detail.config),
     );
-    const action = editor.shadowRoot?.querySelector(
-      '[data-field="tap_action"] ha-selector',
-    );
-    action?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: { action: "none" } },
-      }),
-    );
+    change(editor, { tap_action: { action: "none" } });
     expect(saved).toEqual({ ...config, tap_action: { action: "none" } });
   });
 
@@ -128,11 +112,7 @@ describe("editor validation and recovery", () => {
       "config-changed",
       (event) => (saved = (event as CustomEvent).detail.config),
     );
-    editor.shadowRoot
-      ?.querySelector('[data-field="icon_state_entity"] ha-selector')
-      ?.dispatchEvent(
-        new CustomEvent("value-changed", { detail: { value: "light.a" } }),
-      );
+    change(editor, { icon_state_entity: "light.a" });
     await editor.updateComplete;
     expect(warnings(editor)).not.toContain("required");
     expect(saved).toEqual({
@@ -151,11 +131,7 @@ describe("editor validation and recovery", () => {
     await editor.updateComplete;
     expect(warnings(editor)).not.toContain("not registered");
     await vi.advanceTimersByTimeAsync(1000);
-    const name = editor.shadowRoot?.querySelector<HTMLInputElement>(
-      '[aria-label="Name"]',
-    );
-    name!.value = "Edited during registration";
-    name!.dispatchEvent(new Event("change"));
+    change(editor, { name: "Edited during registration" });
     await vi.advanceTimersByTimeAsync(1000);
     await editor.updateComplete;
     expect(warnings(editor)).toContain("features[0].type");
