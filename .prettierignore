@@ -1,1 +1,4 @@
 dev/ha/www/*.js
+.venv/
+test-results/
+playwright-report/

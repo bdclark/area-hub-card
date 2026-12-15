@@ -1,0 +1,25 @@
+views:
+  - title: Editor playground
+    path: editor
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:area-hub-card
+            area: kitchen
+            name: Kitchen
+            sensor_classes: [temperature]
+            light_switch_label: lighting_switch
+            features:
+              - type: area-controls
+                controls: [light, switch]
+              - type: custom:service-call
+                entries:
+                  - type: button
+                    entity_id: light.harness_light
+                    label: Light
+                    tap_action:
+                      action: perform-action
+                      perform_action: light.toggle
+                      target:
+                        entity_id: light.harness_light

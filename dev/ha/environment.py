@@ -1,0 +1,206 @@
+"""Own one disposable HA environment and its private, temporary session state."""
+
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import uuid
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.request import urlopen
+
+from fixtures import DIRECTORY, initialize
+from ha_testcontainer import HATestContainer
+from processes import consume
+from testcontainers.core.exceptions import ContainerStartException
+
+ROOT = DIRECTORY.parents[1]
+VERSIONS = json.loads((DIRECTORY / "versions.json").read_text())
+
+
+@dataclass(frozen=True)
+class Session:
+    descriptor: Path
+    url: str
+
+
+def prepare(config):
+    shutil.copyfile(DIRECTORY / "configuration.yaml", config / "configuration.yaml")
+    www = config / "www"
+    shutil.copytree(DIRECTORY / "www", www, ignore=shutil.ignore_patterns("*.js"))
+    shutil.copyfile(ROOT / "dist/area-hub-card.js", www / "area-hub-card.js")
+    version = VERSIONS["custom_card_features"]
+    url = f"https://raw.githubusercontent.com/Nerwyn/custom-card-features/{version}/dist/custom-card-features.min.js"
+    with urlopen(url, timeout=60) as response:
+        content = response.read()
+    if not content:
+        raise RuntimeError("Downloaded Custom Card Features resource was empty")
+    (www / "custom-card-features.min.js").write_bytes(content)
+
+
+def remove_temporary(temporary, version):
+    try:
+        temporary.cleanup()
+    except PermissionError:
+        # Linux bind mounts can contain root-owned HA directories. Reclaim only
+        # this run's private temporary tree, including after failed HA startup.
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--network=none",
+                "--label=area-hub-card.harness=true",
+                "--volume",
+                f"{temporary.name}:/cleanup",
+                "--entrypoint",
+                "/bin/sh",
+                f"ghcr.io/home-assistant/home-assistant:{version}",
+                "-c",
+                f"chown -R {os.getuid()}:{os.getgid()} /cleanup",
+            ],
+            check=True,
+        )
+        temporary.cleanup()
+
+
+@contextmanager
+def environment(mode, version):
+    output = ROOT / "test-results/ha" / f"{mode}-{uuid.uuid4().hex[:8]}"
+    output.mkdir(parents=True)
+    summary = {
+        "mode": mode,
+        "ha_version": version,
+        "state": "starting",
+        "container_removed": True,
+        "temporary_files_removed": True,
+    }
+    temporary = None
+    ha = None
+
+    def report():
+        (output / "lifecycle.json").write_text(json.dumps(summary, indent=2) + "\n")
+
+    report()
+    print(f"Lifecycle report: {output / 'lifecycle.json'}", flush=True)
+    try:
+        if not os.environ.get("DOCKER_HOST"):
+            os.environ["DOCKER_HOST"] = subprocess.check_output(
+                [
+                    "docker",
+                    "context",
+                    "inspect",
+                    "--format",
+                    "{{.Endpoints.docker.Host}}",
+                ],
+                text=True,
+            ).strip()
+        print("Building the production artifact", flush=True)
+        consume(["npm", "run", "build"], ROOT)
+        temporary = TemporaryDirectory(prefix=f"area-hub-{mode}-")
+        summary["temporary_files_removed"] = False
+        directory = Path(temporary.name)
+        config = directory / "config"
+        config.mkdir()
+        prepare(config)
+        ha = HATestContainer(
+            version=version,
+            config_path=config,
+            username="harness-admin",
+            password=secrets.token_urlsafe(24),
+        )
+        # The fluent helper accepts only a host port. Docker's binding tuple
+        # confines the randomly allocated port to loopback as well.
+        ha.ports["8123"] = ("127.0.0.1", None)
+        ha.with_kwargs(
+            labels={"area-hub-card.harness": "true", "area-hub-card.mode": mode}
+        )
+        print(f"Starting disposable Home Assistant {version}", flush=True)
+        with ha:
+            summary.update(
+                container_removed=False, container_id=ha.get_wrapped_container().id
+            )
+            try:
+                print(
+                    "Initializing settings, all registries, helper states, and dashboards",
+                    flush=True,
+                )
+                session = initialize(ha, version)
+                session.update(
+                    resourceDirectory=str(config / "www"),
+                    buildDirectory=str(directory / "build"),
+                )
+                descriptor = directory / "session.json"
+                descriptor.touch(mode=0o600)
+                descriptor.write_text(json.dumps(session))
+                summary.update(
+                    state="ready", url=session["url"], session_file=str(descriptor)
+                )
+                report()
+                yield Session(descriptor=descriptor, url=session["url"])
+                summary["state"] = "completed"
+            except BaseException:
+                try:
+                    stdout, stderr = ha.get_logs()
+                    (output / "home-assistant.log").write_bytes(stdout + stderr)
+                except Exception as error:
+                    summary["log_error"] = str(error)
+                raise
+    except (KeyboardInterrupt, SystemExit):
+        summary["state"] = "interrupted"
+        raise
+    except Exception:
+        summary["state"] = "failed"
+        raise
+    finally:
+        cleanup_errors = []
+        try:
+            wrapped = ha.get_wrapped_container() if ha is not None else None
+        except ContainerStartException:
+            wrapped = None
+        if wrapped is not None:
+            summary["container_id"] = wrapped.id
+            try:
+                remaining = subprocess.check_output(
+                    [
+                        "docker",
+                        "container",
+                        "ls",
+                        "--all",
+                        "--quiet",
+                        "--filter",
+                        f"id={wrapped.id}",
+                    ],
+                    text=True,
+                ).strip()
+                summary["container_removed"] = not remaining
+            except Exception as error:
+                summary["container_removed"] = False
+                cleanup_errors.append(str(error))
+        if temporary is not None:
+            try:
+                remove_temporary(temporary, version)
+            except Exception as error:
+                cleanup_errors.append(str(error))
+            summary["temporary_files_removed"] = not Path(temporary.name).exists()
+        if cleanup_errors:
+            summary["cleanup_errors"] = cleanup_errors
+        clean = (
+            summary["container_removed"]
+            and summary["temporary_files_removed"]
+            and not cleanup_errors
+        )
+        if not clean:
+            summary["state"] = "cleanup_failed"
+        report()
+        print(
+            f"Cleanup: container removed={summary['container_removed']}, temporary files removed={summary['temporary_files_removed']}",
+            flush=True,
+        )
+        if not clean:
+            raise RuntimeError(
+                f"Incomplete harness cleanup; see {output / 'lifecycle.json'}"
+            )

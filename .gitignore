@@ -8,6 +8,10 @@ dist/
 .vite/
 *.tsbuildinfo
 coverage/
+.venv/
+__pycache__/
+test-results/
+playwright-report/
 
 # Local environment settings
 .env.local

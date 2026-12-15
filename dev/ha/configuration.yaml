@@ -1,3 +1,12 @@
+homeassistant:
+  name: Area Hub Lab
+  latitude: 0
+  longitude: 0
+  elevation: 0
+  country: US
+  time_zone: America/New_York
+  unit_system: metric
+
 default_config:
 
 input_boolean:
@@ -5,6 +14,7 @@ input_boolean:
     name: Harness Light State
   harness_switch:
     name: Harness Switch State
+    initial: true
   harness_a_door:
     name: Harness A Door State
   harness_z_door:
@@ -176,16 +186,9 @@ template:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: http://localhost:4000/area-hub-card.js
+    - url: /local/area-hub-card.js
       type: module
     - url: /local/custom-card-features.min.js
       type: module
-    - url: /local/area-hub-verification.mjs?v=7
+    - url: /local/area-hub-verification.mjs
       type: module
-  dashboards:
-    area-hub-lab:
-      mode: yaml
-      filename: dashboard.yaml
-      title: Area Hub Lab
-      icon: mdi:flask-outline
-      show_in_sidebar: true
