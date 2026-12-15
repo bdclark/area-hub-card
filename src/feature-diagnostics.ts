@@ -1,10 +1,10 @@
 import { isRecord } from "./config";
+import { customFeatureTag, featureIssue } from "./feature-resolution";
 import {
-  areaControlsForHost,
-  customFeatureTag,
-  featureIssue,
-} from "./feature-resolution";
-import { ensureFeatureHost } from "./ha-feature-host";
+  ensureFeatureHost,
+  probeFeature,
+  rejectedFeatureIssue,
+} from "./ha-feature-host";
 
 interface FeatureEntry {
   feature: unknown;
@@ -12,11 +12,6 @@ interface FeatureEntry {
   issue: string | undefined;
   pending: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
-}
-
-export function rejectedFeatureIssue(index: number, detail: string): string {
-  const unknownType = detail.startsWith("Unknown type encountered:");
-  return `features[${index}]${unknownType ? ".type" : ""}: ${detail.split("\n")[0]}; ${unknownType ? "choose a supported feature type" : "correct this feature in YAML"}.`;
 }
 
 // Both surfaces use the running frontend's registered feature constructors. A
@@ -174,26 +169,6 @@ export class FeatureDiagnostics {
     // Registration owns the pending/missing custom states, even if the native
     // host finishes loading after the grace period has already elapsed.
     if (customTag && !customElements.get(customTag)) return;
-    const tag = customTag ?? `hui-${entry.feature.type}-card-feature`;
-    if (!customElements.get(tag)) {
-      entry.issue = rejectedFeatureIssue(
-        index,
-        `Unknown type encountered: ${entry.feature.type}`,
-      );
-      return;
-    }
-    entry.issue = undefined;
-    try {
-      const element = document.createElement(tag) as HTMLElement & {
-        setConfig?: (config: Record<string, unknown>) => void;
-      };
-      // A third-party setConfig may normalize its argument; never lend it saved YAML.
-      element.setConfig?.(areaControlsForHost(structuredClone(entry.feature)));
-    } catch (error) {
-      entry.issue = rejectedFeatureIssue(
-        index,
-        error instanceof Error ? error.message : "invalid nested configuration",
-      );
-    }
+    entry.issue = probeFeature(entry.feature, index);
   }
 }

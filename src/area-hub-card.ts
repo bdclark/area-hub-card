@@ -11,7 +11,7 @@ import {
   visualRows,
 } from "./config";
 import { FeatureDiagnostics } from "./feature-diagnostics";
-import { areaControlsForHost } from "./feature-resolution";
+import { areaControlsForHost, inspectFeatureHost } from "./ha-feature-host";
 import { iconActive } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
@@ -333,60 +333,24 @@ export class AreaHubCard extends LitElement {
   }
 
   protected override updated(): void {
-    const generation = this.featureGeneration;
-    for (const host of this.renderRoot.querySelectorAll(
+    const generation = ++this.featureGeneration;
+    for (const host of this.renderRoot.querySelectorAll<HTMLElement>(
       ".slot hui-card-features",
     )) {
       const index = Number(
         host.closest(".slot")?.getAttribute("data-feature-index"),
       );
-      const featureHost = host as HTMLElement & {
-        updateComplete?: Promise<unknown>;
-      };
-      void Promise.resolve(featureHost.updateComplete).then(async () => {
-        const featureElement = host.shadowRoot?.querySelector(
-          "hui-card-feature",
-        ) as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
-        await featureElement?.updateComplete;
-        if (generation !== this.featureGeneration || !host.isConnected) return;
-        const controls = featureElement?.shadowRoot?.querySelector(
-          "hui-area-controls-card-feature",
-        ) as (HTMLElement & { updateComplete?: Promise<unknown> }) | null;
-        await controls?.updateComplete;
-        const group = controls?.shadowRoot?.querySelector(
-          "ha-control-button-group",
-        ) as HTMLElement | null;
-        if (group && generation === this.featureGeneration) {
-          const buttons = [...group.querySelectorAll("ha-control-button")];
-          const first = buttons[0]?.getBoundingClientRect();
-          const second = buttons[1]?.getBoundingClientRect();
-          const gap =
-            first && second
-              ? Math.max(
-                  0,
-                  Math.max(first.left, second.left) -
-                    Math.min(first.right, second.right),
-                )
-              : 0;
-          const minWidth =
-            buttons.length * 40 + Math.max(0, buttons.length - 1) * gap;
-          if (group.style.minWidth !== `${minWidth}px`)
-            group.style.minWidth = `${minWidth}px`;
-        }
-        const error = featureElement?.shadowRoot?.querySelector(
-          "hui-error-card",
-        ) as (HTMLElement & { _config?: { message?: unknown } }) | undefined;
+      void inspectFeatureHost(
+        host,
+        () => this.isConnected && generation === this.featureGeneration,
+      ).then((detail) => {
         if (
-          !error ||
-          generation !== this.featureGeneration ||
-          !host.isConnected
+          detail &&
+          this.isConnected &&
+          host.isConnected &&
+          generation === this.featureGeneration
         )
-          return;
-        const detail =
-          typeof error._config?.message === "string"
-            ? error._config.message
-            : "invalid nested configuration";
-        this.featureDiagnostics.reportHostError(index, detail);
+          this.featureDiagnostics.reportHostError(index, detail);
       });
     }
   }

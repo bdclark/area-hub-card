@@ -4,7 +4,8 @@ import { FeatureDiagnostics } from "../src/feature-diagnostics";
 import { ensureFeatureHost } from "../src/ha-feature-host";
 import { registerNativeFeatures } from "./ha-feature-stubs";
 
-vi.mock("../src/ha-feature-host", () => ({
+vi.mock(import("../src/ha-feature-host"), async (importOriginal) => ({
+  ...(await importOriginal()),
   ensureFeatureHost: vi.fn(async () => {}),
 }));
 registerNativeFeatures();

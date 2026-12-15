@@ -59,16 +59,41 @@ describe("Home Assistant feature editor loading", () => {
     };
     const load = vi
       .spyOn(areaClass, "getConfigElement")
-      .mockImplementation(async () => {
-        customElements.define("ha-form", class extends HTMLElement {});
-        return document.createElement("div");
-      });
+      .mockResolvedValue(document.createElement("div"));
     try {
-      await ensureCardForm();
-      expect(load).toHaveBeenCalledOnce();
+      let ready = false;
+      const loading = ensureCardForm().then(() => {
+        ready = true;
+      });
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+      expect(ready).toBe(false);
+      customElements.define("ha-form", class extends HTMLElement {});
+      await loading;
+      expect(ready).toBe(true);
       expect(customElements.get("ha-form")).toBeDefined();
     } finally {
       load.mockRestore();
+    }
+  });
+
+  it("reports a missing native editor loader instead of waiting indefinitely for the form", async () => {
+    const get = customElements.get.bind(customElements);
+    const withoutEditor = class extends HTMLElement {};
+    const lookup = vi
+      .spyOn(customElements, "get")
+      .mockImplementation((name) =>
+        name === "ha-form"
+          ? undefined
+          : name === "hui-area-card"
+            ? withoutEditor
+            : get(name),
+      );
+    try {
+      await expect(ensureCardForm()).rejects.toThrow(
+        "Area Card editor is unavailable",
+      );
+    } finally {
+      lookup.mockRestore();
     }
   });
 });

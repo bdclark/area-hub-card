@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { areaControlsForHost } from "../src/ha-feature-host";
 import { AreaHubCard } from "../src/area-hub-card";
-import {
-  areaControlsForHost,
-  customFeatureTag,
-  featureIssue,
-} from "../src/feature-resolution";
+import { customFeatureTag, featureIssue } from "../src/feature-resolution";
 
 class TestAreaControls extends HTMLElement {
   get _controls(): string[] {

@@ -1,25 +1,12 @@
-import { AreaHubConfig, isRecord, parseConfig } from "./config";
+import {
+  AreaHubConfig,
+  configFields,
+  isRecord,
+  validateConfigField,
+} from "./config";
 
-const fields = [
-  "area",
-  "name",
-  "icon",
-  "sensor_classes",
-  "alert_classes",
-  "exclude_entities",
-  "icon_state_source",
-  "icon_state_entity",
-  "light_switch_label",
-  "icon_color",
-  "icon_presentation",
-  "tap_action",
-  "icon_tap_action",
-  "features",
-  "features_position",
-  "style_vars",
-] as const;
 const supported = new Set<string>([
-  ...fields,
+  ...configFields,
   "type",
   "grid_options",
   "visibility",
@@ -40,18 +27,10 @@ export function readEditorConfig(value: unknown): EditorConfig {
   const invalid = new Set<string>();
   const unrepresentable = new Set<string>();
   const warnings: string[] = [];
-  for (const field of fields) {
+  for (const field of configFields) {
     if (!(field in value) && field !== "area") continue;
     try {
-      // Validate each field through the runtime contract. The conditional entity
-      // requirement is checked below so an unrelated invalid field cannot hide it.
-      parseConfig({
-        area: "editor-validation",
-        ...(field === "icon_state_source"
-          ? { icon_state_entity: "editor.placeholder" }
-          : {}),
-        [field]: value[field],
-      });
+      validateConfigField(field, value[field]);
       Object.assign(controls, { [field]: value[field] });
     } catch (error) {
       invalid.add(field);

@@ -1,7 +1,12 @@
-import { AreaHubConfig, IconStateSource, TapAction } from "./config";
+import {
+  AreaHubConfig,
+  ConfigField,
+  IconStateSource,
+  TapAction,
+} from "./config";
 
 export interface FormField {
-  name: string;
+  name: ConfigField;
   required?: boolean;
   selector: Record<string, unknown>;
 }
@@ -113,12 +118,12 @@ export function formSchema(
       ]),
     },
     ...(data.icon_state_source === "entity"
-      ? [{ name: "icon_state_entity", selector: { entity: {} } }]
+      ? [{ name: "icon_state_entity" as const, selector: { entity: {} } }]
       : []),
     ...(data.icon_state_source === "area_lighting"
       ? [
           {
-            name: "light_switch_label",
+            name: "light_switch_label" as const,
             selector: select([
               { value: "", label: "No switch label" },
               ...labelOptions,

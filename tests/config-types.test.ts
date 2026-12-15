@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseConfig } from "../src/config";
+import { ConfigField, parseConfig, validateConfigField } from "../src/config";
 import { readEditorConfig } from "../src/editor-config";
 
 describe("configuration enum types", () => {
@@ -63,5 +63,90 @@ describe("configuration enum types", () => {
           parseConfig({ area: "kitchen", [field]: action }),
         ).not.toThrow();
     }
+  });
+});
+
+const fieldCases: { field: ConfigField; valid: unknown; invalid: unknown }[] = [
+  { field: "area", valid: "kitchen", invalid: " " },
+  { field: "name", valid: "", invalid: {} },
+  { field: "icon", valid: " ", invalid: [] },
+  {
+    field: "sensor_classes",
+    valid: ["illuminance", "illuminance"],
+    invalid: [null],
+  },
+  { field: "alert_classes", valid: [], invalid: [false] },
+  { field: "icon_state_source", valid: "none", invalid: ["none"] },
+  { field: "icon_state_entity", valid: "switch.outside", invalid: 3 },
+  { field: "light_switch_label", valid: "", invalid: null },
+  { field: "icon_color", valid: "#abcd", invalid: "state" },
+  { field: "icon_presentation", valid: "tinted", invalid: "solid" },
+  {
+    field: "features",
+    valid: [null, { type: "not-yet-registered" }],
+    invalid: {},
+  },
+  { field: "features_position", valid: "inline", invalid: "top" },
+  { field: "exclude_entities", valid: ["light.a"], invalid: "light.a" },
+  {
+    field: "style_vars",
+    valid: { "--feature-height": "{{ 56 }}px" },
+    invalid: [],
+  },
+  {
+    field: "tap_action",
+    valid: { action: "navigate", navigation_path: "/room" },
+    invalid: { action: "navigate" },
+  },
+  {
+    field: "icon_tap_action",
+    valid: {
+      action: "perform-action",
+      perform_action: "light.toggle",
+      target: { area_id: ["kitchen"] },
+    },
+    invalid: {
+      action: "perform-action",
+      perform_action: "light.toggle",
+      target: { area_id: [1] },
+    },
+  },
+];
+
+describe("shared field validation", () => {
+  it.each(fieldCases)(
+    "keeps runtime and editor validation aligned for $field",
+    ({ field, valid, invalid }) => {
+      const good = { area: "kitchen", [field]: valid };
+      expect(() => validateConfigField(field, valid)).not.toThrow();
+      expect(parseConfig(good)).toBe(good);
+      expect(readEditorConfig(good).invalid.has(field)).toBe(false);
+      const bad = { area: "kitchen", [field]: invalid };
+      expect(() => validateConfigField(field, invalid)).toThrow(field);
+      expect(() => parseConfig(bad)).toThrow(field);
+      const editor = readEditorConfig(bad);
+      expect(editor.invalid.has(field)).toBe(true);
+      expect(editor.saved).toBe(bad);
+      expect(editor.saved[field]).toBe(invalid);
+    },
+  );
+
+  it("separates a valid field from an incomplete dependent configuration", () => {
+    expect(() =>
+      validateConfigField("icon_state_source", "entity"),
+    ).not.toThrow();
+    const config = { area: "kitchen", icon_state_source: "entity" };
+    expect(() => parseConfig(config)).toThrow("icon_state_entity is required");
+    const editor = readEditorConfig(config);
+    expect(editor.invalid.has("icon_state_source")).toBe(false);
+    expect(editor.warnings.join(" ")).toContain("icon_state_entity");
+    expect(editor.controls.icon_state_source).toBe("entity");
+    expect(editor.saved).not.toHaveProperty("icon_state_entity");
+    expect(() =>
+      parseConfig({ ...config, icon_state_entity: "light.outside" }),
+    ).not.toThrow();
+    const unrelated = readEditorConfig({ area: 7, name: "Valid name" });
+    expect(unrelated.controls.name).toBe("Valid name");
+    expect(unrelated.invalid.has("area")).toBe(true);
   });
 });

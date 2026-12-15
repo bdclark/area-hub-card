@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing } from "lit";
 import {
   AreaHubConfig,
   IconStateSource,
-  parseConfig,
+  validateConfigField,
   TapAction,
 } from "./config";
 import { ensureCardForm, ensureFeatureEditor } from "./ha-feature-host";
@@ -56,8 +56,9 @@ export class AreaHubCardEditor extends LitElement {
   private editorFeaturesKey = "";
   private projectedFeatures: readonly unknown[] | undefined;
   private _hass: unknown;
+  private editorLoadGeneration = 0;
   private editorReady = false;
-  private editorError?: string;
+  private editorError: string | undefined;
   private numericClasses: readonly string[] | undefined;
   private readonly numericRegistry = new NumericClassRegistry((classes) => {
     this.numericClasses = classes;
@@ -89,18 +90,25 @@ export class AreaHubCardEditor extends LitElement {
     this.featureDiagnostics.setFeatures(this.config?.features ?? []);
     this.featureDiagnostics.connect();
     this.watchLabels();
+    const generation = ++this.editorLoadGeneration;
+    this.editorError = undefined;
     void Promise.all([ensureFeatureEditor(), ensureCardForm()])
       .then(() => {
+        if (!this.isConnected || generation !== this.editorLoadGeneration)
+          return;
         this.editorReady = true;
         this.requestUpdate();
       })
       .catch((error: unknown) => {
+        if (!this.isConnected || generation !== this.editorLoadGeneration)
+          return;
         this.editorError = String(error);
         this.requestUpdate();
       });
   }
 
   override disconnectedCallback(): void {
+    this.editorLoadGeneration++;
     this.numericRegistry.disconnect();
     this.featureDiagnostics.disconnect();
     this.stopLabels?.();
@@ -194,10 +202,7 @@ export class AreaHubCardEditor extends LitElement {
       }
       if (name === "tap_action" || name === "icon_tap_action") {
         try {
-          parseConfig({
-            area: "editor-validation",
-            ...(fieldValue === undefined ? {} : { [name]: fieldValue }),
-          });
+          if (fieldValue !== undefined) validateConfigField(name, fieldValue);
         } catch {
           if (isRecord(fieldValue))
             this.draftActions[name] = fieldValue as TapAction;
@@ -223,13 +228,7 @@ export class AreaHubCardEditor extends LitElement {
         // Reuse runtime field validation without letting an unrelated invalid
         // saved value prevent edits to a representable field.
         try {
-          parseConfig({
-            area: "editor-validation",
-            ...(name === "icon_state_source"
-              ? { icon_state_entity: "editor.placeholder" }
-              : {}),
-            [name]: fieldValue,
-          });
+          validateConfigField(name, fieldValue);
         } catch {
           continue;
         }

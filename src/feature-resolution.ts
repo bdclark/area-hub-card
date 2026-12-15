@@ -22,19 +22,3 @@ export function featureIssue(
   }
   return undefined;
 }
-
-export function areaControlsForHost(
-  feature: Record<string, unknown>,
-): Record<string, unknown> {
-  if (feature.type !== "area-controls" || "controls" in feature) return feature;
-  const element = document.createElement(
-    "hui-area-controls-card-feature",
-  ) as HTMLElement & {
-    _controls?: unknown;
-  };
-  const controls = element._controls;
-  return Array.isArray(controls) &&
-    controls.every((item) => typeof item === "string")
-    ? { ...feature, controls: [...controls] }
-    : feature;
-}
