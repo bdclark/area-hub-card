@@ -56,7 +56,7 @@ export function formData(
 
 export function formSchema(
   data: Record<string, unknown>,
-  invalid: ReadonlySet<string>,
+  unavailable: ReadonlySet<string>,
   sensors: string[],
   alerts: string[],
   labels: ReadonlyMap<string, string> | undefined,
@@ -153,5 +153,5 @@ export function formSchema(
       ]),
     },
   ];
-  return fields.filter((field) => !invalid.has(field.name));
+  return fields.filter((field) => !unavailable.has(field.name));
 }

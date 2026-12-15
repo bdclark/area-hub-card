@@ -10,6 +10,7 @@ import { FeatureDiagnostics } from "./feature-diagnostics";
 import { EditorFeatures } from "./editor-features";
 import {
   EditorConfig,
+  configValuesEqual,
   mergeEditorChange,
   readEditorConfig,
 } from "./editor-config";
@@ -138,8 +139,7 @@ export class AreaHubCardEditor extends LitElement {
   }
 
   setConfig(value: unknown): void {
-    const echoed =
-      JSON.stringify(value) === JSON.stringify(this.editorConfig?.saved);
+    const echoed = configValuesEqual(value, this.editorConfig?.saved);
     this.editorConfig = readEditorConfig(value);
     this.config = this.editorConfig.controls;
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
@@ -157,6 +157,7 @@ export class AreaHubCardEditor extends LitElement {
       this.config,
       config,
     );
+    if (configValuesEqual(saved, this.editorConfig.saved)) return;
     this.editorConfig = readEditorConfig(saved);
     this.config = this.editorConfig.controls;
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
@@ -181,10 +182,7 @@ export class AreaHubCardEditor extends LitElement {
     const next: AreaHubConfig = { ...this.config };
     let changed = false;
     for (const { name } of this.displayedSchema) {
-      if (
-        JSON.stringify(value[name]) === JSON.stringify(this.displayedData[name])
-      )
-        continue;
+      if (configValuesEqual(value[name], this.displayedData[name])) continue;
       changed = true;
       const fieldValue = value[name];
       if (name === "icon_state_source") {
@@ -260,20 +258,16 @@ export class AreaHubCardEditor extends LitElement {
         this.draftSource = undefined;
       }
     }
-    if (JSON.stringify(next) !== JSON.stringify(this.config))
-      this.emitConfig(next);
+    if (!configValuesEqual(next, this.config)) this.emitConfig(next);
     else if (changed) this.requestUpdate();
   }
 
   private onFeaturesChanged(event: CustomEvent<{ features: unknown[] }>): void {
     event.stopPropagation();
     if (!this.config || !Array.isArray(event.detail.features)) return;
-    const config: AreaHubConfig = {
-      ...this.config,
-      features: this.editorFeatures.restore(event.detail.features),
-    };
-    if (event.detail.features.length === 0) delete config.features;
-    this.emitConfig(config);
+    const features = this.editorFeatures.restore(event.detail.features);
+    if (configValuesEqual(features, this.config.features ?? [])) return;
+    this.emitConfig({ ...this.config, features });
   }
 
   private onEditDetail(event: CustomEvent<EditDetail>): void {
@@ -336,7 +330,10 @@ export class AreaHubCardEditor extends LitElement {
     const data = formData(this.config, this.draftSource, this.draftActions);
     const schema = formSchema(
       data,
-      this.editorConfig?.invalid ?? new Set(),
+      new Set([
+        ...(this.editorConfig?.invalid ?? []),
+        ...(this.editorConfig?.unrepresentable ?? []),
+      ]),
       suggestions,
       alertSuggestions,
       this.labels,

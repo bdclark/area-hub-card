@@ -132,7 +132,7 @@ describe("Home Assistant form editor", () => {
     );
     expect(options("alert_classes")).toContain("motion");
     change(editor, {
-      sensor_classes: ["illuminance", "temperature", "illuminance", "custom"],
+      sensor_classes: ["illuminance", "temperature", "custom"],
       alert_classes: ["motion", "custom_alert"],
     });
     await editor.updateComplete;
@@ -143,7 +143,7 @@ describe("Home Assistant form editor", () => {
     expect(options("sensor_classes")).toContain("illuminance");
     expect(options("alert_classes")).toContain("motion");
     expect(events.at(-1)).toMatchObject({
-      sensor_classes: ["illuminance", "temperature", "illuminance", "custom"],
+      sensor_classes: ["illuminance", "temperature", "custom"],
       alert_classes: ["motion", "custom_alert"],
     });
     change(editor, { sensor_classes: [], alert_classes: [] });
@@ -420,7 +420,7 @@ describe("Home Assistant form editor", () => {
         bubbles: true,
       }),
     );
-    expect(result).toEqual({ area: "kitchen", grid_options: { rows: "auto" } });
+    expect(result).toBeUndefined();
     editor.remove();
   });
 });
