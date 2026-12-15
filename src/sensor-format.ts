@@ -2,6 +2,21 @@ import { isRecord } from "./config";
 
 type NumberLocale = string | string[] | undefined;
 
+const PERCENT_SPACE_LANGUAGES = new Set(["cs", "de", "fi", "fr", "sk", "sv"]);
+
+// Match frontend 20260429.3's blankBeforeUnit/blankBeforePercent helpers:
+// percent spacing follows the language, independently of numeric formatting.
+function blankBeforeUnit(unit: string, locale: unknown): string {
+  if (unit === "°") return "";
+  if (unit === "%" && isRecord(locale)) {
+    return typeof locale.language === "string" &&
+      PERCENT_SPACE_LANGUAGES.has(locale.language)
+      ? " "
+      : "";
+  }
+  return " ";
+}
+
 function numberLocale(locale: unknown): NumberLocale {
   if (!isRecord(locale)) return undefined;
   switch (locale.number_format) {
@@ -35,17 +50,5 @@ export function formatSensorValue(
   }).format(value);
   if (!unit) return number;
 
-  // Home Assistant uses locale-specific percent spacing and a normal space for other units.
-  if (unit === "%") {
-    const parts = new Intl.NumberFormat(resolvedLocale, {
-      style: "percent",
-    }).formatToParts(1);
-    const percentIndex = parts.findIndex((part) => part.type === "percentSign");
-    const spacing =
-      percentIndex > 0 && parts[percentIndex - 1]?.type === "literal"
-        ? parts[percentIndex - 1]!.value
-        : "";
-    return `${number}${spacing}${unit}`;
-  }
-  return `${number} ${unit}`;
+  return `${number}${blankBeforeUnit(unit, locale)}${unit}`;
 }

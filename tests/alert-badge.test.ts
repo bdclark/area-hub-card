@@ -132,6 +132,61 @@ describe("alert badge selection", () => {
 });
 
 describe("alert badge rendering", () => {
+  it("forwards current HA context for default and registry-overridden alert icons", async () => {
+    const hass = makeHass();
+    delete hass.states["binary_sensor.kitchen_a_door"]!.attributes.icon;
+    const card = new AreaHubCard();
+    card.hass = hass;
+    card.setConfig(config);
+    document.body.append(card);
+    await card.updateComplete;
+    const stateIcon = card.shadowRoot!.querySelector(
+      "ha-state-icon",
+    ) as HTMLElement & {
+      hass: unknown;
+      stateObj: unknown;
+    };
+    expect(stateIcon.hass).toBe(hass);
+    expect(stateIcon.stateObj).toBe(
+      hass.states["binary_sensor.kitchen_a_door"],
+    );
+
+    const withRegistryIcon = {
+      ...hass,
+      entities: {
+        ...hass.entities,
+        "binary_sensor.kitchen_a_door": {
+          area_id: "kitchen",
+          icon: "mdi:star",
+        },
+      },
+    };
+    card.hass = withRegistryIcon;
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector("ha-state-icon")).toBe(stateIcon);
+    expect(stateIcon.hass).toBe(withRegistryIcon);
+    expect(stateIcon.stateObj).toBe(
+      hass.states["binary_sensor.kitchen_a_door"],
+    );
+
+    const next: typeof hass = {
+      ...withRegistryIcon,
+      states: {
+        ...hass.states,
+        "binary_sensor.kitchen_a_door": {
+          ...hass.states["binary_sensor.kitchen_a_door"]!,
+          state: "off",
+        },
+      },
+    };
+    card.hass = next;
+    await card.updateComplete;
+    expect(stateIcon.hass).toBe(next);
+    expect(stateIcon.stateObj).toBe(
+      next.states["binary_sensor.kitchen_z_door"],
+    );
+  });
+
   it("describes an actionable icon and follows only its action", async () => {
     const hass = makeHass();
     const card = new AreaHubCard();

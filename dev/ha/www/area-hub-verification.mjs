@@ -39,6 +39,30 @@ const button = (height) => ({
     },
   ],
 });
+// Controlled frontend snapshots exercise native icon resolution without editing
+// the real entity's state, attributes, or registry icon.
+const iconHass = (hass, icon) => {
+  const id = "binary_sensor.harness_motion";
+  const attributes = { ...hass.states[id]?.attributes, device_class: "motion" };
+  delete attributes.icon;
+  return {
+    ...hass,
+    entities: {
+      ...hass.entities,
+      [id]: {
+        ...hass.entities[id],
+        area_id: "kitchen",
+        hidden_by: null,
+        entity_category: null,
+        icon,
+      },
+    },
+    states: {
+      ...hass.states,
+      [id]: { ...hass.states[id], entity_id: id, state: "on", attributes },
+    },
+  };
+};
 const settle = async () => {
   await new Promise((r) => setTimeout(r, 350));
 };
@@ -47,6 +71,8 @@ class Verification extends HTMLElement {
   set hass(value) {
     this._hass = value;
     for (const card of this.cards ?? []) card.hass = value;
+    for (const { card, icon } of this.iconCases ?? [])
+      card.hass = iconHass(value, icon);
     if (!this.ready) this.mount();
   }
   async mount() {
@@ -99,6 +125,17 @@ class Verification extends HTMLElement {
       },
     });
     this.add("Readable alert", { alert_classes: ["door", "motion"] });
+    this.iconCases = [
+      { name: "Default motion icon", icon: undefined },
+      { name: "Registry icon override", icon: "mdi:star" },
+    ].map(({ name, icon }) => {
+      const { card } = this.add(name, {
+        sensor_classes: [],
+        alert_classes: ["motion"],
+      });
+      card.hass = iconHass(this._hass, icon);
+      return { card, icon };
+    });
     for (const position of ["bottom", "inline"])
       for (let n = 0; n <= 5; n++) {
         const { card } = this.add(`${position} ${n}`, {
@@ -254,6 +291,21 @@ class Verification extends HTMLElement {
           `${position} auto ${height}px contained`,
         );
       }
+    }
+    for (const { card, icon } of this.iconCases) {
+      await card.updateComplete;
+      const stateIcon = card.shadowRoot.querySelector(
+        ".alert-badge ha-state-icon",
+      );
+      await stateIcon?.updateComplete;
+      const resolved = stateIcon?.shadowRoot?.querySelector("ha-icon");
+      check(
+        icon ? resolved?.icon === icon : !!resolved,
+        icon
+          ? "alert uses entity-registry icon override"
+          : "alert resolves a device-class icon without an explicit state icon",
+        resolved?.icon ?? "fallback icon",
+      );
     }
     const { card, container } = this.fallback;
     const border = () => read(card, "ha-card", "borderTopColor");

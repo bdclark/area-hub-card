@@ -493,7 +493,10 @@ export class AreaHubCard extends LitElement {
               ${
                 alert
                   ? html`<span class="alert-badge" aria-hidden="true">
-                      <ha-state-icon .stateObj=${alert.state}></ha-state-icon>
+                      <ha-state-icon
+                        .hass=${this.hass}
+                        .stateObj=${alert.state}
+                      ></ha-state-icon>
                     </span>`
                   : nothing
               }
