@@ -10,14 +10,16 @@ Use this checklist on Home Assistant 2026.5.0 and the harness's current pinned r
 
 ## Computed styles and natural layout
 
-- [ ] Run **Run computed checks** at Full and 240 px fixture widths; all 100 checks must pass. Do not change theme or helper state during a run. The report waits for CSS transitions before comparing computed values.
+- [ ] Run **Run computed checks** at Full and 240 px fixture widths; all 104 checks must pass. Do not change theme or helper state during a run. The report waits for CSS transitions before comparing computed values.
 - [ ] Each of the 11 public properties accepts its valid concrete value, rejects its invalid concrete value, takes precedence over an inherited value, inherits when its override is invalid, and resumes the Home Assistant fallback when inheritance is removed.
 - [ ] The Border fallback fixture changes red → inherited blue → red, then uses gray from `--divider-color` when the inherited card variable is removed. The runner changes only that fixture's frontend state snapshot; it does not call a service or change the real entity.
 - [ ] Bottom and Inline fixtures retain every slot for 0–5 items, have equal first-row halves for Inline, and keep horizontal scrolling inside Area Controls slots at narrow widths.
+- [ ] The Default motion icon fixture resolves a native device-class icon without a state icon override; Registry icon override displays a star from its frontend registry snapshot. These checks do not edit real entities.
 - [ ] The custom features genuinely render at 24 px and 80 px, with their natural card layouts containing them. Their height is configured in the feature's own `styles`, not inferred from an outer custom property that the feature host may override.
 
 ## Sections and other views
 
+- [ ] Open **Compact sizing**. The no-feature Area Hub fixed and automatic cards match the native compact Area Card at 56 px with default styling. Primary-only cards and the 0/3 px border pairs also retain equal fixed/automatic heights. Larger text/icons and an 80 px main-row minimum still grow automatic rows.
 - [ ] Open **Sections acceptance**. Bottom defaults have 1–6 rows for 0–5 features; Inline defaults have 1, 1, 2, 2, 3, 3 rows. Every Inline card with features spans 12 columns. Paired lower slots have equal widths and an unpaired final slot spans the interior.
 - [ ] Compare 24 px and 80 px custom rows in fixed and automatic sizing. Fixed footprints remain based on configured item count. Arbitrarily tall features may exceed a fixed footprint; automatic sizing must contain them.
 - [ ] Open **Feature layout**. The first Inline feature clears both borders; blank and inapplicable slots keep their configured positions. Tab to an offscreen Area Control and confirm the slot scrolls it into view.
