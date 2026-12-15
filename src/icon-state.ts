@@ -1,10 +1,11 @@
-import { areaEntities } from "./area-entities";
+import { areaEntities, AreaEntity } from "./area-entities";
 import { AreaHubConfig, isRecord } from "./config";
 
 export function iconActive(
   config: AreaHubConfig,
   hass: unknown,
   labelIds?: ReadonlySet<string>,
+  eligible?: readonly AreaEntity[],
 ): boolean {
   const source = config.icon_state_source ?? "area_lighting";
   if (source === "none") return false;
@@ -16,7 +17,9 @@ export function iconActive(
 
   const label = config.light_switch_label;
   const labelAvailable = label && labelIds?.has(label);
-  return areaEntities(hass, config.area, config.exclude_entities ?? []).some(
+  return (
+    eligible ?? areaEntities(hass, config.area, config.exclude_entities ?? [])
+  ).some(
     ({ domain, state, entry }) =>
       state.state === "on" &&
       (domain === "light" ||

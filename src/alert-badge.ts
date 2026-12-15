@@ -4,13 +4,12 @@ import { AreaHubConfig, isRecord } from "./config";
 export function selectAlert(
   config: AreaHubConfig,
   hass: unknown,
+  entities?: readonly AreaEntity[],
 ): AreaEntity | undefined {
   const classes = config.alert_classes ?? [];
   if (!classes.length) return undefined;
-  const eligible = areaEntities(
-    hass,
-    config.area,
-    config.exclude_entities ?? [],
+  const eligible = (
+    entities ?? areaEntities(hass, config.area, config.exclude_entities ?? [])
   )
     .filter(
       ({ domain, state }) => domain === "binary_sensor" && state.state === "on",
@@ -32,8 +31,9 @@ export function alertClassSuggestions(
   areaId: string,
   excludeEntities: readonly string[],
   selected: readonly string[],
+  eligible?: readonly AreaEntity[],
 ): string[] {
-  const candidates = areaEntities(hass, areaId, excludeEntities)
+  const candidates = (eligible ?? areaEntities(hass, areaId, excludeEntities))
     .filter(({ domain }) => domain === "binary_sensor")
     .map(({ attributes }) => attributes.device_class)
     .filter((value): value is string => typeof value === "string");

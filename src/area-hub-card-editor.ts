@@ -15,12 +15,12 @@ import {
   readEditorConfig,
 } from "./editor-config";
 import { alertClassSuggestions } from "./alert-badge";
-import { sensorClassSuggestions } from "./area-entities";
+import { areaEntities, sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
 import { iconReferenceWarnings } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { NumericClassRegistry } from "./numeric-class-registry";
-import { resolveStyleVars } from "./style-vars";
+import { prepareStyleVars } from "./style-vars";
 
 import {
   computeFormHelper,
@@ -119,7 +119,12 @@ export class AreaHubCardEditor extends LitElement {
 
   private watchLabels(): void {
     if (!this.isConnected) return;
-    const connection = isRecord(this.hass) ? this.hass.connection : undefined;
+    const needed =
+      this.config &&
+      (this.draftSource ?? this.config.icon_state_source ?? "area_lighting") ===
+        "area_lighting";
+    const connection =
+      needed && isRecord(this.hass) ? this.hass.connection : undefined;
     if (connection === this.labelConnection) return;
     this.stopLabels?.();
     this.stopLabels = undefined;
@@ -136,11 +141,13 @@ export class AreaHubCardEditor extends LitElement {
     const echoed = configValuesEqual(value, this.editorConfig?.saved);
     this.editorConfig = readEditorConfig(value);
     this.config = this.editorConfig.controls;
+    this.styles = prepareStyleVars(this.config.style_vars);
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
     if (!echoed) {
       this.draftSource = undefined;
       this.draftActions = {};
     }
+    this.watchLabels();
     this.requestUpdate();
   }
 
@@ -154,7 +161,9 @@ export class AreaHubCardEditor extends LitElement {
     if (configValuesEqual(saved, this.editorConfig.saved)) return;
     this.editorConfig = readEditorConfig(saved);
     this.config = this.editorConfig.controls;
+    this.styles = prepareStyleVars(this.config.style_vars);
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
+    this.watchLabels();
     this.dispatchEvent(
       new CustomEvent("config-changed", {
         bubbles: true,
@@ -164,6 +173,8 @@ export class AreaHubCardEditor extends LitElement {
     );
     this.requestUpdate();
   }
+
+  private styles = prepareStyleVars();
 
   private displayedData: Record<string, unknown> = {};
   private displayedSchema: FormField[] = [];
@@ -245,6 +256,7 @@ export class AreaHubCardEditor extends LitElement {
     }
     if (!configValuesEqual(next, this.config)) this.emitConfig(next);
     else if (changed) this.requestUpdate();
+    this.watchLabels();
   }
 
   private onFeaturesChanged(event: CustomEvent<{ features: unknown[] }>): void {
@@ -290,6 +302,11 @@ export class AreaHubCardEditor extends LitElement {
 
   protected override render() {
     if (!this.config) return nothing;
+    const eligible = areaEntities(
+      this.hass,
+      this.config.area,
+      this.config.exclude_entities ?? [],
+    );
     const sensorClasses = this.config.sensor_classes ?? [
       "temperature",
       "humidity",
@@ -300,6 +317,7 @@ export class AreaHubCardEditor extends LitElement {
       this.config.exclude_entities ?? [],
       this.numericClasses,
       sensorClasses,
+      eligible,
     );
     const alertClasses = this.config.alert_classes ?? [];
     const alertSuggestions = alertClassSuggestions(
@@ -307,6 +325,7 @@ export class AreaHubCardEditor extends LitElement {
       this.config.area,
       this.config.exclude_entities ?? [],
       alertClasses,
+      eligible,
     );
     const localize =
       isRecord(this.hass) && typeof this.hass.localize === "function"
@@ -356,7 +375,7 @@ export class AreaHubCardEditor extends LitElement {
         ></ha-form>
       </div>
       ${iconReferenceWarnings(this.config, this.hass, this.labels ? new Set(this.labels.keys()) : undefined).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
-      ${resolveStyleVars(this.config, this.hass).warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
+      ${this.styles.resolve(this.hass).warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${issues.map((issue, index) =>
         issue
           ? html`<div class="error" role="alert" data-feature-index=${index}>

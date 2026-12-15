@@ -55,8 +55,9 @@ export function sensorClassSuggestions(
   excludeEntities: readonly string[],
   numericClasses: readonly string[] | undefined,
   selected: readonly string[],
+  eligible?: readonly AreaEntity[],
 ): string[] {
-  const candidates = areaEntities(hass, areaId, excludeEntities)
+  const candidates = (eligible ?? areaEntities(hass, areaId, excludeEntities))
     .filter((entity) => entity.domain === "sensor")
     .map((entity) => entity.attributes.device_class)
     .filter(

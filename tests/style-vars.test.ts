@@ -49,6 +49,61 @@ afterEach(() => {
 });
 
 describe("per-card styling", () => {
+  it("checks static CSS once per configuration while templates follow every state update", () => {
+    vi.mocked(renderTemplate).mockImplementation(
+      (hass) => hass.states["sensor.source"]?.state ?? "",
+    );
+    const card = new AreaHubCard();
+    const config = {
+      area: "kitchen",
+      style_vars: {
+        "--area-hub-card-primary-font-size": "16px",
+        "--area-hub-card-border-color": "{{ states('sensor.source') }}",
+      },
+    };
+    card.setConfig(config);
+    for (const state of ["red", "", "red"]) {
+      card.hass = { states: { "sensor.source": { state } } };
+      expect(card.style.getPropertyValue("--area-hub-card-border-color")).toBe(
+        state,
+      );
+      expect(
+        card.style.getPropertyValue("--area-hub-card-primary-font-size"),
+      ).toBe("16px");
+    }
+    const calls = vi.mocked(CSS.supports).mock.calls;
+    expect(calls.filter(([key]) => key.startsWith("--"))).toHaveLength(2);
+    expect(calls.filter(([key]) => key === "font-size")).toHaveLength(1);
+    expect(renderTemplate).toHaveBeenCalledTimes(3);
+    config.style_vars["--area-hub-card-primary-font-size"] = "red";
+    card.setConfig(config);
+    expect(
+      card.style.getPropertyValue("--area-hub-card-primary-font-size"),
+    ).toBe("");
+  });
+
+  it("reuses static editor diagnostics across HA updates and refreshes them on YAML repair", async () => {
+    const editor = new AreaHubCardEditor();
+    document.body.append(editor);
+    editor.setConfig({
+      area: "kitchen",
+      style_vars: { "--area-hub-card-icon-size": "red" },
+    });
+    await editor.updateComplete;
+    const checked = vi.mocked(CSS.supports).mock.calls.length;
+    for (let i = 0; i < 3; i++) {
+      editor.hass = { states: {} };
+      await editor.updateComplete;
+    }
+    expect(CSS.supports).toHaveBeenCalledTimes(checked);
+    expect(editor.shadowRoot!.textContent).toContain("invalid for width");
+    editor.setConfig({
+      area: "kitchen",
+      style_vars: { "--area-hub-card-icon-size": "30px" },
+    });
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.textContent).not.toContain("invalid for width");
+  });
   it("checks every public property against its consuming CSS property", () => {
     for (const [key, [property, valid, invalid]] of Object.entries(
       validValues,

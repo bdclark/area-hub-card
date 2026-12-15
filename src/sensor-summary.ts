@@ -48,7 +48,7 @@ function deviceId(entity: AreaEntity): string | undefined {
 }
 
 function sensorReadings(
-  entities: AreaEntity[],
+  entities: readonly AreaEntity[],
   sensorClass: string,
 ): Reading[] {
   return entities.flatMap((entity) => {
@@ -74,7 +74,7 @@ function sensorReadings(
 }
 
 function attributeReadings(
-  entities: AreaEntity[],
+  entities: readonly AreaEntity[],
   sensorClass: string,
   sensorDevices: Set<string>,
   temperatureUnit: string,
@@ -161,16 +161,14 @@ function aggregate(
 export function sensorSummary(
   config: AreaHubConfig,
   hass: unknown,
+  eligible?: readonly AreaEntity[],
 ): string | undefined {
   if (!isRecord(hass)) return undefined;
   const area = isRecord(hass.areas) ? hass.areas[config.area] : undefined;
   if (!isRecord(area)) return undefined;
   const states = isRecord(hass.states) ? hass.states : {};
-  const entities = areaEntities(
-    hass,
-    config.area,
-    config.exclude_entities ?? [],
-  );
+  const entities =
+    eligible ?? areaEntities(hass, config.area, config.exclude_entities ?? []);
   const unitSystem =
     isRecord(hass.config) && isRecord(hass.config.unit_system)
       ? hass.config.unit_system

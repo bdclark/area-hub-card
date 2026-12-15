@@ -45,6 +45,18 @@ afterEach(() => {
 });
 
 describe("native feature inspection", () => {
+  it("reuses geometry only for the same group and sizing inputs", async () => {
+    const nodes = tree();
+    await inspectFeatureHost(nodes.host, () => true, "same inputs");
+    await inspectFeatureHost(nodes.host, () => true, "same inputs");
+    expect(nodes.buttons[0]!.getBoundingClientRect).toHaveBeenCalledTimes(1);
+    await inspectFeatureHost(nodes.host, () => true, "changed inputs");
+    expect(nodes.buttons[0]!.getBoundingClientRect).toHaveBeenCalledTimes(2);
+    nodes.error.remove();
+    expect(
+      await inspectFeatureHost(nodes.host, () => true, "changed inputs"),
+    ).toBeUndefined();
+  });
   it("waits for nested updates, sizes controls, and reads the native error", async () => {
     const nodes = tree();
     const pending = deferred();

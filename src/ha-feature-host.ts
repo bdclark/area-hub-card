@@ -126,9 +126,12 @@ export function probeFeature(
 
 // Native feature DOM and private properties below are compatibility assumptions,
 // not public HA APIs. Missing structure leaves native rendering untouched.
+const measuredControls = new WeakMap<HTMLElement, string>();
+
 export async function inspectFeatureHost(
   host: UpdatingElement,
   current: () => boolean,
+  sizingKey?: string,
 ): Promise<string | undefined> {
   const active = () => host.isConnected && current();
   try {
@@ -157,7 +160,13 @@ export async function inspectFeatureHost(
     const group = controls?.shadowRoot?.querySelector<HTMLElement>(
       "ha-control-button-group",
     );
-    if (group) sizeAreaControls(group);
+    if (
+      group &&
+      (sizingKey === undefined || measuredControls.get(group) !== sizingKey)
+    ) {
+      sizeAreaControls(group);
+      if (sizingKey !== undefined) measuredControls.set(group, sizingKey);
+    }
     const error =
       feature.shadowRoot?.querySelector<FeatureErrorCard>("hui-error-card");
     if (!error) return;

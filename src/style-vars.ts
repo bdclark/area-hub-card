@@ -40,78 +40,99 @@ function supports(property: string, value: string): boolean {
   return probe.style.getPropertyValue(property) !== "";
 }
 
+interface StyleValue {
+  key: string;
+  value?: string;
+  warning?: string;
+}
+
+export interface PreparedStyleVars {
+  resolve(hass: unknown): ResolvedStyleVars;
+}
+
+function checkedValue(
+  key: string,
+  path: string,
+  rendered: unknown,
+): StyleValue {
+  const property = cardProperties[key];
+  const invalid = (message: string): StyleValue => ({
+    key,
+    warning: `${path}: ${message}`,
+  });
+  if (rendered == null) return invalid("rendered value is empty");
+  if (typeof rendered === "number" && !Number.isFinite(rendered))
+    return invalid("rendered value must be finite");
+  if (
+    typeof rendered !== "string" &&
+    typeof rendered !== "number" &&
+    typeof rendered !== "boolean"
+  )
+    return invalid("rendered value is invalid");
+  if (typeof rendered === "boolean" && property)
+    return invalid(`rendered value is invalid for ${property}`);
+  const value = String(rendered);
+  if (!value.trim()) return invalid("rendered value is empty");
+  if (property && !supports(property, value))
+    return invalid(`rendered value is invalid for ${property}`);
+  return { key, value };
+}
+
+// Prepare once per configuration, without caching mutable HA state across updates.
+// Static CSS checks are independent of state; template results still need validation.
+export function prepareStyleVars(
+  entries: Readonly<Record<string, unknown>> = {},
+): PreparedStyleVars {
+  const prepared = Object.entries(entries).map(
+    ([key, configured]): ((hass: unknown) => StyleValue) => {
+      const path = `style_vars[${JSON.stringify(key)}]`;
+      let fixed: StyleValue;
+      if (!isCustomProperty(key))
+        fixed = { key, warning: `${path}: invalid CSS custom-property name` };
+      else if (typeof configured !== "string")
+        fixed = { key, warning: `${path}: value must be a string` };
+      else if (/{{.*?}}|{%.*?%}/s.test(configured)) {
+        return (hass) => {
+          if (!isRecord(hass)) return { key };
+          try {
+            // Detection includes line breaks, unlike the package's default check.
+            return checkedValue(
+              key,
+              path,
+              renderTemplate(
+                hass as unknown as Parameters<typeof renderTemplate>[0],
+                configured,
+                undefined,
+                false,
+              ),
+            );
+          } catch {
+            return { key, warning: `${path}: template could not be rendered` };
+          }
+        };
+      } else fixed = checkedValue(key, path, configured);
+      return () => fixed;
+    },
+  );
+  return {
+    resolve(hass) {
+      const values = new Map<string, string>();
+      const warnings: string[] = [];
+      for (const entry of prepared) {
+        const { key, value, warning } = entry(hass);
+        if (value !== undefined) values.set(key, value);
+        if (warning) warnings.push(warning);
+      }
+      return { values, warnings };
+    },
+  };
+}
+
 export function resolveStyleVars(
   config: AreaHubConfig,
   hass: unknown,
 ): ResolvedStyleVars {
-  const values = new Map<string, string>();
-  const warnings: string[] = [];
-  const entries = config.style_vars ?? {};
-  for (const [key, configured] of Object.entries(entries)) {
-    const path = `style_vars[${JSON.stringify(key)}]`;
-    if (!isCustomProperty(key)) {
-      warnings.push(`${path}: invalid CSS custom-property name`);
-      continue;
-    }
-    if (typeof configured !== "string") {
-      warnings.push(`${path}: value must be a string`);
-      continue;
-    }
-
-    let rendered: unknown = configured;
-    try {
-      if (isRecord(hass) && /{{.*?}}|{%.*?%}/s.test(configured)) {
-        rendered = renderTemplate(
-          hass as unknown as Parameters<typeof renderTemplate>[0],
-          configured,
-          undefined,
-          // Detection above includes line breaks; the package's default check
-          // does not, so let the template engine parse the detected template.
-          false,
-        );
-      } else if (/{{.*?}}|{%.*?%}/s.test(configured)) {
-        continue;
-      }
-    } catch {
-      warnings.push(`${path}: template could not be rendered`);
-      continue;
-    }
-
-    if (rendered === null || rendered === undefined) {
-      warnings.push(`${path}: rendered value is empty`);
-      continue;
-    }
-    if (typeof rendered === "number" && !Number.isFinite(rendered)) {
-      warnings.push(`${path}: rendered value must be finite`);
-      continue;
-    }
-    if (
-      typeof rendered !== "string" &&
-      typeof rendered !== "number" &&
-      typeof rendered !== "boolean"
-    ) {
-      warnings.push(`${path}: rendered value is invalid`);
-      continue;
-    }
-    if (typeof rendered === "boolean" && key in cardProperties) {
-      warnings.push(
-        `${path}: rendered value is invalid for ${cardProperties[key]}`,
-      );
-      continue;
-    }
-    const value = String(rendered);
-    if (!value.trim()) {
-      warnings.push(`${path}: rendered value is empty`);
-      continue;
-    }
-    const property = cardProperties[key];
-    if (property && !supports(property, value)) {
-      warnings.push(`${path}: rendered value is invalid for ${property}`);
-      continue;
-    }
-    values.set(key, value);
-  }
-  return { values, warnings };
+  return prepareStyleVars(config.style_vars).resolve(hass);
 }
 
 export function applyStyleVars(

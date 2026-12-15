@@ -1,3 +1,4 @@
+import { areaEntities } from "./area-entities";
 import { css, html, LitElement, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -15,7 +16,7 @@ import { areaControlsForHost, inspectFeatureHost } from "./ha-feature-host";
 import { iconActive } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
-import { applyStyleVars, resolveStyleVars } from "./style-vars";
+import { applyStyleVars, prepareStyleVars } from "./style-vars";
 
 export class AreaHubCard extends LitElement {
   static override styles = css`
@@ -249,9 +250,14 @@ export class AreaHubCard extends LitElement {
   private labelConnection: unknown;
   private stopLabels: (() => void) | undefined;
   private featureGeneration = 0;
+  private featureLayoutVersion = 0;
+  private controlSizingKey = "";
+  private observedWidth: number | undefined;
+  private resizeObserver: ResizeObserver | undefined;
   private readonly featureDiagnostics = new FeatureDiagnostics(() =>
     this.requestUpdate(),
   );
+  private styles = prepareStyleVars();
   private appliedStyleVars: ReadonlyMap<string, string> = new Map();
 
   get hass(): unknown {
@@ -260,6 +266,11 @@ export class AreaHubCard extends LitElement {
 
   set hass(value: unknown) {
     const old = this._hass;
+    if (
+      (isRecord(old) ? old.themes : undefined) !==
+      (isRecord(value) ? value.themes : undefined)
+    )
+      this.featureLayoutVersion++;
     this._hass = value;
     this.requestUpdate("hass", old);
     this.updateStyleVars();
@@ -268,6 +279,8 @@ export class AreaHubCard extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.featureLayoutVersion++;
+    this.watchFeatureSize();
     this.watchLabels();
     this.featureDiagnostics.setFeatures(this.config?.features ?? []);
     this.featureDiagnostics.connect();
@@ -275,6 +288,8 @@ export class AreaHubCard extends LitElement {
 
   override disconnectedCallback(): void {
     this.featureGeneration++;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     this.featureDiagnostics.disconnect();
     this.stopLabels?.();
     this.stopLabels = undefined;
@@ -282,9 +297,39 @@ export class AreaHubCard extends LitElement {
     super.disconnectedCallback();
   }
 
+  private watchFeatureSize(): void {
+    const needed = this.config?.features?.some(
+      (feature) => isRecord(feature) && feature.type === "area-controls",
+    );
+    if (!this.isConnected || !needed || typeof ResizeObserver === "undefined") {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = undefined;
+      return;
+    }
+    if (this.resizeObserver) return;
+    this.observedWidth = undefined;
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      if (
+        !this.isConnected ||
+        !entry ||
+        entry.contentRect.width === this.observedWidth
+      )
+        return;
+      this.observedWidth = entry.contentRect.width;
+      this.featureLayoutVersion++;
+      this.requestUpdate();
+    });
+    this.resizeObserver.observe(this);
+  }
+
   private watchLabels(): void {
     if (!this.isConnected) return;
-    const connection = isRecord(this.hass) ? this.hass.connection : undefined;
+    const needed =
+      this.config &&
+      (this.config.icon_state_source ?? "area_lighting") === "area_lighting" &&
+      !!this.config.light_switch_label;
+    const connection =
+      needed && isRecord(this.hass) ? this.hass.connection : undefined;
     if (connection === this.labelConnection) return;
     this.stopLabels?.();
     this.stopLabels = undefined;
@@ -314,19 +359,25 @@ export class AreaHubCard extends LitElement {
       this.config = parseConfig(value);
     } catch (error) {
       this.config = undefined;
+      this.watchFeatureSize();
+      this.styles = prepareStyleVars();
+      this.watchLabels();
       this.featureDiagnostics.setFeatures([]);
       this.updateStyleVars();
       this.requestUpdate();
       throw error;
     }
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
+    this.styles = prepareStyleVars(this.config.style_vars);
+    this.watchFeatureSize();
+    this.watchLabels();
     this.updateStyleVars();
     this.requestUpdate();
   }
 
   private updateStyleVars(): void {
     const next = this.config
-      ? resolveStyleVars(this.config, this.hass).values
+      ? this.styles.resolve(this.hass).values
       : new Map<string, string>();
     applyStyleVars(this, this.appliedStyleVars, next);
     this.appliedStyleVars = next;
@@ -340,9 +391,13 @@ export class AreaHubCard extends LitElement {
       const index = Number(
         host.closest(".slot")?.getAttribute("data-feature-index"),
       );
+      const feature = this.config?.features?.[index];
       void inspectFeatureHost(
         host,
         () => this.isConnected && generation === this.featureGeneration,
+        isRecord(feature) && feature.type === "area-controls"
+          ? this.controlSizingKey
+          : undefined,
       ).then((detail) => {
         if (
           detail &&
@@ -416,9 +471,33 @@ export class AreaHubCard extends LitElement {
       !!config.tap_action && config.tap_action.action !== "none";
     const iconActionable =
       !!config.icon_tap_action && config.icon_tap_action.action !== "none";
-    const secondary = sensorSummary(config, this.hass);
-    const active = iconActive(config, this.hass, this.labelIds);
-    const alert = selectAlert(config, this.hass);
+    const eligible = areaEntities(
+      this.hass,
+      config.area,
+      config.exclude_entities ?? [],
+    );
+    // Only controls that can belong to an area affect native button geometry.
+    // Locale/theme, width, context, and per-card styles can change that geometry too.
+    this.controlSizingKey = config.features?.some(
+      (feature) => isRecord(feature) && feature.type === "area-controls",
+    )
+      ? JSON.stringify([
+          config.area,
+          config.exclude_entities,
+          positionOf(config),
+          eligible
+            .filter(({ domain }) =>
+              ["light", "switch", "fan", "cover"].includes(domain),
+            )
+            .map(({ entityId, entry, state }) => [entityId, entry, state]),
+          [...this.appliedStyleVars],
+          isRecord(this.hass) ? this.hass.locale : undefined,
+          this.featureLayoutVersion,
+        ])
+      : "";
+    const secondary = sensorSummary(config, this.hass, eligible);
+    const active = iconActive(config, this.hass, this.labelIds, eligible);
+    const alert = selectAlert(config, this.hass, eligible);
     const description = alert
       ? alertDescription(config, this.hass, alert)
       : undefined;
