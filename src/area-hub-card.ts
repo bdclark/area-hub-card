@@ -283,12 +283,14 @@ export class AreaHubCard extends LitElement {
   }
 
   private watchLabels(): void {
-    if (!this.isConnected || !isRecord(this.hass)) return;
-    const connection = this.hass.connection;
-    if (!connection || connection === this.labelConnection) return;
+    if (!this.isConnected) return;
+    const connection = isRecord(this.hass) ? this.hass.connection : undefined;
+    if (connection === this.labelConnection) return;
     this.stopLabels?.();
+    this.stopLabels = undefined;
     this.labelConnection = connection;
     this.labelIds = undefined;
+    if (!connection) return;
     this.stopLabels = watchLabels(this.hass, (labels) => {
       this.labelIds = labels ? new Set(labels.keys()) : undefined;
       this.requestUpdate();

@@ -19,6 +19,7 @@ import { sensorClassSuggestions } from "./area-entities";
 import { isRecord } from "./config";
 import { iconReferenceWarnings } from "./icon-state";
 import { watchLabels } from "./label-registry";
+import { NumericClassRegistry } from "./numeric-class-registry";
 import { resolveStyleVars } from "./style-vars";
 
 import {
@@ -57,8 +58,11 @@ export class AreaHubCardEditor extends LitElement {
   private _hass: unknown;
   private editorReady = false;
   private editorError?: string;
-  private numericClasses?: string[];
-  private numericClassesRequested = false;
+  private numericClasses: readonly string[] | undefined;
+  private readonly numericRegistry = new NumericClassRegistry((classes) => {
+    this.numericClasses = classes;
+    this.requestUpdate();
+  });
   private draftSource: IconStateSource | undefined;
   private draftActions: Partial<
     Record<"tap_action" | "icon_tap_action", TapAction>
@@ -76,33 +80,12 @@ export class AreaHubCardEditor extends LitElement {
     this._hass = value;
     this.requestUpdate("hass", old);
     this.watchLabels();
-    if (
-      this.numericClassesRequested ||
-      !isRecord(value) ||
-      typeof value.callWS !== "function"
-    )
-      return;
-    this.numericClassesRequested = true;
-    void Promise.resolve(
-      value.callWS({ type: "sensor/numeric_device_classes" }),
-    )
-      .then((response: unknown) => {
-        this.numericClasses =
-          isRecord(response) && Array.isArray(response.numeric_device_classes)
-            ? response.numeric_device_classes.filter(
-                (item): item is string => typeof item === "string",
-              )
-            : [];
-        this.requestUpdate();
-      })
-      .catch(() => {
-        this.numericClasses = [];
-        this.requestUpdate();
-      });
+    this.numericRegistry.update(value);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.numericRegistry.connect();
     this.featureDiagnostics.setFeatures(this.config?.features ?? []);
     this.featureDiagnostics.connect();
     this.watchLabels();
@@ -118,6 +101,7 @@ export class AreaHubCardEditor extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.numericRegistry.disconnect();
     this.featureDiagnostics.disconnect();
     this.stopLabels?.();
     this.stopLabels = undefined;
@@ -126,12 +110,14 @@ export class AreaHubCardEditor extends LitElement {
   }
 
   private watchLabels(): void {
-    if (!this.isConnected || !isRecord(this.hass)) return;
-    const connection = this.hass.connection;
-    if (!connection || connection === this.labelConnection) return;
+    if (!this.isConnected) return;
+    const connection = isRecord(this.hass) ? this.hass.connection : undefined;
+    if (connection === this.labelConnection) return;
     this.stopLabels?.();
+    this.stopLabels = undefined;
     this.labelConnection = connection;
     this.labels = undefined;
+    if (!connection) return;
     this.stopLabels = watchLabels(this.hass, (labels) => {
       this.labels = labels;
       this.requestUpdate();
