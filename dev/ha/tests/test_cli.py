@@ -26,13 +26,13 @@ class CommandTests(unittest.TestCase):
 
     def test_default_is_the_pinned_baseline_and_headless_project(self):
         self.invoke("test")
-        self.environment.assert_called_once_with("test", run.VERSIONS["baseline"])
+        self.environment.assert_called_once_with("test", "2026.5.0")
         self.assertIn("--project=chromium", self.consume.call_args.args[0])
         self.assertIn("--output=/tmp/owned-run/browser", self.consume.call_args.args[0])
 
-    def test_current_pin_and_browser_flags_are_forwarded_separately(self):
+    def test_current_uses_stable_and_forwards_browser_flags_separately(self):
         self.invoke("test", "--ha", "current", "--", "--headed", "--grep", "editor")
-        self.environment.assert_called_once_with("test", run.VERSIONS["current"])
+        self.environment.assert_called_once_with("test", "stable")
         self.assertEqual(
             self.consume.call_args.args[0][-3:], ["--headed", "--grep", "editor"]
         )
@@ -51,6 +51,17 @@ class CommandTests(unittest.TestCase):
 
     def test_unknown_version_is_rejected_before_starting_ha(self):
         with patch("sys.stderr"), self.assertRaises(SystemExit) as error:
-            self.invoke("serve", "--ha", "stable")
+            self.invoke("serve", "--ha", "latest")
         self.assertEqual(error.exception.code, 2)
         self.environment.assert_not_called()
+
+    def test_explicit_version_override_for_test_and_serve(self):
+        for mode in ["test", "serve"]:
+            with self.subTest(mode=mode):
+                self.environment.reset_mock()
+                self.invoke(mode, "--ha", "2026.12.2")
+                self.environment.assert_called_once_with(mode, "2026.12.2")
+
+    def test_serve_current_selects_stable(self):
+        self.invoke("serve", "--ha", "current")
+        self.environment.assert_called_once_with("serve", "stable")

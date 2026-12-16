@@ -6,14 +6,21 @@ import signal
 import subprocess
 import sys
 
-from environment import ROOT, VERSIONS, environment
+from environment import ROOT, environment
 from processes import consume
+from versions import select_version
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["test", "serve"])
-    parser.add_argument("--ha", choices=["baseline", "current"], default="baseline")
+    parser.add_argument(
+        "--ha",
+        type=select_version,
+        default="baseline",
+        metavar="VERSION",
+        help="baseline (default), current/stable, or an exact release such as 2026.12.2",
+    )
     # Only arguments after the separator belong to Playwright. Keep harness
     # options usable after the mode, including through npm's argument forwarding.
     separator, arguments = False, []
@@ -26,7 +33,7 @@ def main():
         parser.error("serve does not accept Playwright test arguments")
     for name in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(name, lambda number, _frame: sys.exit(128 + number))
-    with environment(options.mode, VERSIONS[options.ha]) as session:
+    with environment(options.mode, options.ha) as session:
         if options.mode == "test":
             if not any(
                 arg == "--project" or arg.startswith("--project=") for arg in arguments

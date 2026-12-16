@@ -30,11 +30,14 @@ from the local filesystem.
 
 ```sh
 npm run ha:serve                       # interactive baseline, with build watching
-npm run ha:serve -- --ha current        # explicitly pinned current version
+npm run ha:serve -- --ha current        # pull and run the latest stable release
 npm run test:e2e                       # headless baseline browser checks
-npm run test:e2e -- --ha current        # same checks on the pinned current version
+npm run test:e2e -- --ha current        # pull stable before running browser checks
+npm run test:e2e -- --ha 2026.12.2      # reproduce a report’s exact HA release
+npm run ha:serve -- --ha 2026.12.2      # investigate that release interactively
 npm run test:e2e -- -- --headed         # forward flags after -- to Playwright
-npm run test:ha:serve                   # headed browser and rebuild verification
+npm run test:ha:serve                   # baseline headed browser/rebuild check
+npm run test:e2e -- --ha current -- --project=serve # headed check on stable
 npm run test:harness                    # lifecycle failure checks; no Docker needed
 npm run lint:python
 npm run format:python:check
@@ -42,9 +45,19 @@ npm run format:python:check
 
 `ha:serve` and `test:e2e` wrap `uv run --locked python dev/ha/run.py serve`
 and `uv run --locked python dev/ha/run.py test`. Ordinary `npm test` remains the
-Vitest unit suite. Version pins for baseline, current, and Custom Card Features
-are centralized in [versions.json](versions.json). Baseline defaults to 2026.5.0.
-No moving `stable` image tag is used.
+Vitest unit suite. Image selectors and the Custom Card Features pin are
+centralized in [versions.json](versions.json). The default baseline remains pinned
+to **2026.5.0**. `current` selects the moving **stable** tag and explicitly pulls it
+before every test or serve run, even when a cached image exists. A failed pull
+stops the run instead of falling back to that cache. `--ha stable` is equivalent
+to `--ha current`.
+
+Use `--ha YYYY.M.P` to select an exact released HA version for reproduction without
+editing the version settings. Explicit releases must be at least the baseline;
+beta/development tags are not accepted. Exact release requests retain strict
+validation against the version HA reports. For `stable`, the actual reported
+release must meet the minimum supported version. Cached exact-release images
+are reused; Docker pulls them when missing.
 
 The runner builds the production artifact before starting HA. Images require
 network access on first use. Each run downloads the independent Custom Card
@@ -124,9 +137,14 @@ are disabled because they can capture authentication state. The session descript
 API token is owner-only and is deleted with the environment.
 
 Each invocation prints its report path under `test-results/ha/<mode>-<run-id>/`.
-The credential-free `lifecycle.json` records version, lifecycle state, container
-ID, session path, and cleanup outcomes. Failure logs are retained there when HA
-is available. Browser failure screenshots/context are under the run’s `browser/`
+The credential-free `lifecycle.json` separates the requested `ha_tag` and
+`ha_image` from the actual `ha_version`. It also records `image_id` and the running
+image’s registry reference in `image_digest` (`ghcr.io/...@sha256:...`), plus the
+lifecycle state, container ID, session path, and cleanup outcomes. Version and
+image metadata are null until available. The digest is read from the running
+container’s image, so a later tag update cannot change the recorded provenance.
+The actual version and digest are also printed at startup. Failure logs are
+retained there when HA is available. Browser failure screenshots/context are under the run’s `browser/`
 directory. These artifacts are ignored by Git.
 
 To verify browser-command failure cleanup deliberately:

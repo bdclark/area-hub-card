@@ -30,8 +30,10 @@ session edits. Close the browser or press Ctrl-C to remove the environment.
 
 `npm run test:e2e` runs headless browser checks against the same setup.
 `npm run test:ha:serve` verifies the headed browser and rebuild workflow.
-Home Assistant versions are pinned in [versions.json](dev/ha/versions.json);
-2026.5.0 is the default baseline, and `--ha current` selects the current pin.
+Home Assistant image selectors are configured in [versions.json](dev/ha/versions.json).
+2026.5.0 is the pinned default baseline. `--ha current` pulls and runs `stable`;
+`--ha 2026.12.2` selects an exact release. Each run records the actual HA version
+and image digest for diagnosing compatibility failures.
 No manual onboarding or registry assignments are needed. The harness replaces
 the former Compose workflow; existing local Compose volumes are not used or
 automatically removed.

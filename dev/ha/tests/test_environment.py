@@ -19,14 +19,20 @@ class LifecycleTests(unittest.TestCase):
         self.enterContext(patch.object(environment, "ROOT", Path(self.directory)))
         self.enterContext(patch("builtins.print"))
         self.enterContext(patch.dict(os.environ, {"DOCKER_HOST": "unix:///unused"}))
-        self.enterContext(patch.object(environment, "consume"))
+        self.consume = self.enterContext(patch.object(environment, "consume"))
         self.prepare = self.enterContext(patch.object(environment, "prepare"))
         self.inspect = self.enterContext(
             patch.object(environment.subprocess, "check_output", return_value="")
         )
         self.ha = MagicMock()
+        self.image_id = "sha256:" + "1" * 64
+        self.image_digest = environment.IMAGE_REPOSITORY + "@sha256:" + "2" * 64
+        self.image = SimpleNamespace(
+            id=self.image_id, attrs={"RepoDigests": [self.image_digest]}
+        )
+        self.ha.api.return_value.json.return_value = {"version": "2026.5.0"}
         self.ha.get_wrapped_container.return_value = SimpleNamespace(
-            id="owned-container"
+            id="owned-container", image=self.image
         )
         self.ha.get_exposed_port.return_value = 1234
         self.ha.get_logs.return_value = (b"ha stdout", b"ha stderr")
@@ -72,6 +78,17 @@ class LifecycleTests(unittest.TestCase):
             )
         self.assert_clean("completed")
         self.ha.__exit__.assert_called_once()
+        report = self.report()
+        self.assertEqual(report["ha_tag"], "2026.5.0")
+        self.assertEqual(report["ha_version"], "2026.5.0")
+        self.assertEqual(report["image_id"], self.image_id)
+        self.assertEqual(report["image_digest"], self.image_digest)
+        self.assertFalse(
+            any(
+                call.args[0][:2] == ["docker", "pull"]
+                for call in self.consume.call_args_list
+            )
+        )
 
     def test_consumer_failure_keeps_original_error_and_cleans_up(self):
         self.ha.get_logs.side_effect = RuntimeError("logs unavailable")
@@ -152,3 +169,60 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn("/tmp/owned-ha-session:/cleanup", command)
         self.assertIn("--network=none", command)
         self.assertIn("--rm", command)
+
+    def test_stable_is_pulled_on_every_run_and_records_the_actual_release(self):
+        self.ha.api.return_value.json.return_value = {"version": "2026.12.2"}
+        for mode in ["test", "serve"]:
+            with environment.environment(mode, "stable"):
+                pass
+        pulls = [
+            call.args[0]
+            for call in self.consume.call_args_list
+            if call.args[0][:2] == ["docker", "pull"]
+        ]
+        self.assertEqual(
+            pulls, [["docker", "pull", f"{environment.IMAGE_REPOSITORY}:stable"]] * 2
+        )
+        paths = list(Path(self.directory).glob("test-results/ha/*/lifecycle.json"))
+        self.assertEqual(len(paths), 2)
+        for path in paths:
+            report = json.loads(path.read_text())
+            self.assertEqual(report["ha_tag"], "stable")
+            self.assertEqual(report["ha_version"], "2026.12.2")
+            self.assertEqual(report["image_digest"], self.image_digest)
+            self.assertTrue(
+                report["container_removed"] and report["temporary_files_removed"]
+            )
+        self.initialize.assert_called_with(self.ha, "2026.12.2")
+
+    def test_failed_stable_pull_does_not_start_ha_or_use_a_cached_image(self):
+        self.consume.side_effect = subprocess.CalledProcessError(1, "docker pull")
+        with self.assertRaises(subprocess.CalledProcessError):
+            with environment.environment("test", "stable"):
+                self.fail("failed pull must not yield")
+        self.ha.__enter__.assert_not_called()
+        self.assert_clean("failed")
+        self.assertIsNone(self.report()["ha_version"])
+        self.assertIsNone(self.report()["image_digest"])
+        self.assertEqual(self.report()["ha_tag"], "stable")
+
+    def test_exact_version_mismatch_is_recorded_and_rejected_before_seeding(self):
+        self.ha.api.return_value.json.return_value = {"version": "2026.12.2"}
+        with self.assertRaisesRegex(RuntimeError, "expected 2026.5.0"):
+            with environment.environment("test", "2026.5.0"):
+                self.fail("mismatched version must not yield")
+        self.assert_clean("failed")
+        self.assertEqual(self.report()["ha_version"], "2026.12.2")
+        self.assertEqual(self.report()["image_digest"], self.image_digest)
+        self.initialize.assert_not_called()
+
+    def test_missing_registry_digest_is_reported_and_rejected(self):
+        self.image.attrs["RepoDigests"] = []
+        with self.assertRaisesRegex(RuntimeError, "no registry digest"):
+            with environment.environment("test", "2026.5.0"):
+                self.fail("missing digest must not yield")
+        self.assert_clean("failed")
+        self.assertEqual(self.report()["ha_version"], "2026.5.0")
+        self.assertEqual(self.report()["image_id"], self.image_id)
+        self.assertIsNone(self.report()["image_digest"])
+        self.initialize.assert_not_called()

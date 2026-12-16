@@ -16,9 +16,9 @@ from fixtures import DIRECTORY, initialize
 from ha_testcontainer import HATestContainer
 from processes import consume
 from testcontainers.core.exceptions import ContainerStartException
+from versions import IMAGE_REPOSITORY, VERSIONS, validate_version
 
 ROOT = DIRECTORY.parents[1]
-VERSIONS = json.loads((DIRECTORY / "versions.json").read_text())
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,11 @@ def environment(mode, version):
     output.mkdir(parents=True)
     summary = {
         "mode": mode,
-        "ha_version": version,
+        "ha_tag": version,
+        "ha_image": f"{IMAGE_REPOSITORY}:{version}",
+        "ha_version": None,
+        "image_id": None,
+        "image_digest": None,
         "state": "starting",
         "container_removed": True,
         "temporary_files_removed": True,
@@ -98,6 +102,9 @@ def environment(mode, version):
                 ],
                 text=True,
             ).strip()
+        if version == "stable":
+            print("Pulling the latest stable Home Assistant image", flush=True)
+            consume(["docker", "pull", f"{IMAGE_REPOSITORY}:stable"], ROOT)
         temporary = TemporaryDirectory(prefix=f"area-hub-{mode}-")
         summary["temporary_files_removed"] = False
         directory = Path(temporary.name)
@@ -136,11 +143,40 @@ def environment(mode, version):
                 container_removed=False, container_id=ha.get_wrapped_container().id
             )
             try:
+                # Read provenance from the running container, not the mutable tag.
+                image = ha.get_wrapped_container().image
+                summary["image_id"] = image.id
+                summary["image_digest"] = next(
+                    (
+                        digest
+                        for digest in image.attrs.get("RepoDigests", [])
+                        if digest.startswith(f"{IMAGE_REPOSITORY}@sha256:")
+                    ),
+                    None,
+                )
+                response = ha.api("GET", "config")
+                response.raise_for_status()
+                configuration = response.json()
+                summary["ha_version"] = (
+                    configuration.get("version")
+                    if isinstance(configuration, dict)
+                    else None
+                )
+                report()
+                actual_version = validate_version(version, summary["ha_version"])
+                if not summary["image_digest"]:
+                    raise RuntimeError(
+                        "The running HA image has no registry digest; pull the official image before retrying"
+                    )
+                print(
+                    f"Running Home Assistant {actual_version} ({summary['image_digest']})",
+                    flush=True,
+                )
                 print(
                     "Initializing settings, all registries, helper states, and dashboards",
                     flush=True,
                 )
-                session = initialize(ha, version)
+                session = initialize(ha, actual_version)
                 # HA 2026.5 enables service workers on literal localhost/HTTPS.
                 # Numeric loopback avoids activation reloads without Playwright's
                 # registration stub, which resolves to undefined and breaks HA.
