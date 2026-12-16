@@ -85,7 +85,18 @@ missing-area cases.
 
 When changing a fixture, keep the dashboard seeds and verification module
 aligned with its entity ID. The headless browser suite runs the lab's computed
-checks at Full and 240 px widths. Use the
+checks at Full and 240 px widths. It also operates native light/switch controls
+and two Custom Features Rows in Bottom and Inline placement, checking real
+entity states, visible state updates, and isolation from the card body action.
+The custom editor test edits a button, drags its feature row into a new position,
+reloads the dashboard, switches between YAML and visual mode, and reopens the
+custom editor. It compares the entire saved dashboard configuration to ensure
+nested actions, templates, explicit controls, and unrelated options survive.
+
+CI runs both headless and headed suites against `baseline` and `current` in
+separate matrix jobs. `current` pulls the stable image on every run; the lifecycle
+report records the actual Home Assistant version and image digest. Failure
+artifacts are named separately for each matrix entry. Use the
 [visual acceptance checklist](../../docs/visual-acceptance-checklist.md) for
 the separate keyboard, browser zoom, and screen-reader checks.
 

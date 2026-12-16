@@ -6,19 +6,28 @@ import {
   type Session,
 } from "../../dev/ha/session.ts";
 
-export async function resetEditor(page: Page, session: Session) {
+export async function resetEditor(
+  page: Page,
+  session: Session,
+  editorConfig = session.editorConfig,
+) {
   await page.goto(dashboardUrl(session));
   await expect(page.locator("area-hub-card .primary").first()).toBeVisible();
-  await page.evaluate(async ({ dashboard, editorConfig }) => {
-    const root = document.querySelector("home-assistant") as HTMLElement & {
-      hass: { callWS: (message: Record<string, unknown>) => Promise<unknown> };
-    };
-    await root.hass.callWS({
-      type: "lovelace/config/save",
-      url_path: dashboard,
-      config: editorConfig,
-    });
-  }, session);
+  await page.evaluate(
+    async ({ dashboard, editorConfig }) => {
+      const root = document.querySelector("home-assistant") as HTMLElement & {
+        hass: {
+          callWS: (message: Record<string, unknown>) => Promise<unknown>;
+        };
+      };
+      await root.hass.callWS({
+        type: "lovelace/config/save",
+        url_path: dashboard,
+        config: editorConfig,
+      });
+    },
+    { dashboard: session.dashboard, editorConfig },
+  );
   await page.reload();
   await expect(page.locator("area-hub-card .primary")).toHaveText("Kitchen");
 }
