@@ -2,6 +2,7 @@ import { areaEntities } from "./area-entities";
 import { css, html, LitElement, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
+import { version } from "../package.json";
 import { resolveAreaIdentity } from "./area-identity";
 import { alertDescription, selectAlert } from "./alert-badge";
 import {
@@ -622,6 +623,11 @@ export class AreaHubCard extends LitElement {
 
 if (!customElements.get("area-hub-card")) {
   customElements.define("area-hub-card", AreaHubCard);
+  console.info(
+    `%cAREA-HUB-CARD%c v${version}`,
+    "background: #0f766e; color: #fff; font-weight: 600; padding: 2px 6px; border-radius: 4px;",
+    "",
+  );
 }
 
 const customCards = (window.customCards ??= []);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { version } from "../package.json";
 import { parseConfig } from "../src/config";
 
 beforeEach(() => {
@@ -7,7 +8,22 @@ beforeEach(() => {
   delete window.customCards;
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   delete window.customCards;
+});
+
+test("logs the installed version once when the card registers", async () => {
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+
+  await import("../src/area-hub-card");
+  vi.resetModules();
+  await import("../src/area-hub-card");
+
+  expect(info).toHaveBeenCalledExactlyOnceWith(
+    `%cAREA-HUB-CARD%c v${version}`,
+    expect.any(String),
+    "",
+  );
 });
 
 test("advertises the card to the picker while preserving other custom cards", async () => {
