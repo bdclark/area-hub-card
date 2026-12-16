@@ -49,6 +49,11 @@ area: kitchen
 
 Replace `kitchen` with an area ID from the Home Assistant instance.
 
+You can also select **Add card → Area Hub Card** in Home Assistant’s card picker.
+The picker supplies an existing area as the starting configuration; change it in
+the visual editor. When adding a card manually in YAML, include a nonempty `area`
+before switching to the visual editor’s area selector.
+
 ### Per-card styling
 
 Use YAML `style_vars` to set CSS custom properties on one card. Values may be

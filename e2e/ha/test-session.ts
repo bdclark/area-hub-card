@@ -8,7 +8,7 @@ import {
 
 export async function resetEditor(page: Page, session: Session) {
   await page.goto(dashboardUrl(session));
-  await expect(page.locator("area-hub-card .primary")).toBeVisible();
+  await expect(page.locator("area-hub-card .primary").first()).toBeVisible();
   await page.evaluate(async ({ dashboard, editorConfig }) => {
     const root = document.querySelector("home-assistant") as HTMLElement & {
       hass: { callWS: (message: Record<string, unknown>) => Promise<unknown> };

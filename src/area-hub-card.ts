@@ -18,6 +18,18 @@ import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
 import { applyStyleVars, prepareStyleVars } from "./style-vars";
 
+declare global {
+  interface Window {
+    customCards?: {
+      type: string;
+      name?: string;
+      description?: string;
+      preview?: boolean;
+      documentationURL?: string;
+    }[];
+  }
+}
+
 export class AreaHubCard extends LitElement {
   static override styles = css`
     ha-card {
@@ -610,4 +622,15 @@ export class AreaHubCard extends LitElement {
 
 if (!customElements.get("area-hub-card")) {
   customElements.define("area-hub-card", AreaHubCard);
+}
+
+const customCards = (window.customCards ??= []);
+if (!customCards.some((card) => card.type === "area-hub-card")) {
+  customCards.push({
+    type: "area-hub-card",
+    name: "Area Hub Card",
+    description: "Area navigation, status, and controls.",
+    preview: true,
+    documentationURL: "https://github.com/bdclark/area-hub-card#readme",
+  });
 }
