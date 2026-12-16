@@ -97,6 +97,12 @@ export async function expectFixtureState(
 }
 
 export async function savedDashboard(page: Page, session: Session) {
+  // Reload can finish before HA has authenticated and assigned its hass object.
+  await page.waitForFunction(() => {
+    const root = document.querySelector("home-assistant") as
+      (HTMLElement & { hass?: HarnessHass }) | null;
+    return typeof root?.hass?.callWS === "function";
+  });
   return page.evaluate(async (dashboard) => {
     const { hass } = document.querySelector("home-assistant") as HTMLElement & {
       hass: HarnessHass;
