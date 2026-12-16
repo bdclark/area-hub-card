@@ -91,6 +91,9 @@ def seed(ha, commands, configuration):
             entity_id=entity_id,
             **fields,
             area_id="kitchen",
+            icon="mdi:star"
+            if desired == "binary_sensor.harness_registry_motion"
+            else None,
             labels=[label] if desired == "switch.harness_switch" else [],
         )
     actual = {
@@ -101,10 +104,14 @@ def seed(ha, commands, configuration):
     for unique_id, desired in required.items():
         entry = actual.get(unique_id, {})
         expected_labels = [label] if desired == "switch.harness_switch" else []
+        expected_icon = (
+            "mdi:star" if desired == "binary_sensor.harness_registry_motion" else None
+        )
         if (
             entry.get("entity_id") != desired
             or entry.get("area_id") != "kitchen"
             or entry.get("labels") != expected_labels
+            or entry.get("icon") != expected_icon
         ):
             raise RuntimeError(f"Could not establish fixture entity {desired}")
     # Keep the two temperature inputs available for the averaging fixtures.

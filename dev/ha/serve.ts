@@ -22,7 +22,6 @@ export async function openManualSession(session: Session) {
   try {
     const context = await browser.newContext({
       viewport: null,
-      serviceWorkers: "block",
       locale: "en-US",
     });
     await authenticate(context, session);

@@ -28,6 +28,7 @@ class LifecycleTests(unittest.TestCase):
         self.ha.get_wrapped_container.return_value = SimpleNamespace(
             id="owned-container"
         )
+        self.ha.get_exposed_port.return_value = 1234
         self.ha.get_logs.return_value = (b"ha stdout", b"ha stderr")
         self.enterContext(
             patch.object(environment, "HATestContainer", return_value=self.ha)
@@ -59,6 +60,10 @@ class LifecycleTests(unittest.TestCase):
 
     def test_success_removes_private_session_and_reports_completion(self):
         with environment.environment("test", "2026.5.0") as session:
+            self.assertEqual(session.url, "http://127.0.0.1:1234")
+            self.assertEqual(
+                json.loads(session.descriptor.read_text())["url"], session.url
+            )
             self.assertFalse(self.report()["container_removed"])
             self.assertFalse(self.report()["temporary_files_removed"])
             self.assertEqual(stat.S_IMODE(session.descriptor.stat().st_mode), 0o600)

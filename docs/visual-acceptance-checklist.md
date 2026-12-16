@@ -14,7 +14,7 @@ Use this checklist on Home Assistant 2026.5.0 and the harness's current pinned r
 - [ ] Each of the 11 public properties accepts its valid concrete value, rejects its invalid concrete value, takes precedence over an inherited value, inherits when its override is invalid, and resumes the Home Assistant fallback when inheritance is removed.
 - [ ] The Border fallback fixture changes red → inherited blue → red, then uses gray from `--divider-color` when the inherited card variable is removed. The runner changes only that fixture's frontend state snapshot; it does not call a service or change the real entity.
 - [ ] Bottom and Inline fixtures retain every slot for 0–5 items, have equal first-row halves for Inline, and keep horizontal scrolling inside Area Controls slots at narrow widths.
-- [ ] The Default motion icon fixture resolves a native device-class icon without a state icon override; Registry icon override displays a star from its frontend registry snapshot. These checks do not edit real entities.
+- [ ] The Default motion icon fixture resolves a native device-class icon without a state icon override; Registry icon override displays the dedicated entity’s initialized registry star. The checks use frontend state snapshots without editing real entity states or registry entries.
 - [ ] The custom features genuinely render at 24 px and 80 px, with their natural card layouts containing them. Their height is configured in the feature's own `styles`, not inferred from an outer custom property that the feature host may override.
 
 ## Sections and other views

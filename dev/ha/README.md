@@ -77,7 +77,7 @@ or removed. Parallel invocations have separate ports, resources, and reports.
 [configuration.yaml](configuration.yaml) defines the fixture entities and helper
 initial values. Template `unique_id` values beginning with `area_hub_` map to
 stable entity IDs by removing that prefix and adding the domain. Setup resolves
-registered entities by unique ID, normalizes their IDs, and assigns all 14 to
+registered entities by unique ID, normalizes their IDs, and assigns all 15 to
 Kitchen. It creates Kitchen, Living Room, Bedroom, and the Lighting switch label,
 which is assigned to Harness Switch. Kitchen's temperatures are averaged rather
 than selecting one designated sensor. Fixture seeding runs twice and checks the
@@ -85,7 +85,10 @@ same identifiers are returned. Helper values and entity availability are checked
 before the browser opens.
 
 The template fixtures are a light, switch, fan, shutter, blind, curtain, two
-temperature sensors, humidity, two power sensors, two doors, and motion. Their
+temperature sensors, humidity, two power sensors, two doors, and two motion
+sensors. The dedicated Harness Registry Motion entity has a real `mdi:star`
+entity-registry override; both motion sensors share the motion helper. Visual
+checks use separate state snapshots to exercise their icons independently. Their
 input booleans and numbers are adjustable from the lab views or HA's UI. The
 switch starts on; other booleans start off. Numeric initial values live in YAML.
 
@@ -113,8 +116,10 @@ survive a watched rebuild and reload, then closes the browser. Neither replaces
 physical screen-reader checks or actual browser-zoom acceptance.
 
 Rapid automated navigation disables HA view transitions in that browser context;
-serve retains normal animations. Both modes block service workers to avoid
-activation reloads and stale resources in disposable sessions. Browser traces
+serve retains normal animations. Browser URLs use numeric loopback
+(`http://127.0.0.1:<port>`), which avoids HA 2026.5's localhost service-worker
+registration and its activation reload. Playwright does not stub registration:
+its blocked registration resolves without the object HA expects. Browser traces
 are disabled because they can capture authentication state. The session descriptor containing the temporary
 API token is owner-only and is deleted with the environment.
 

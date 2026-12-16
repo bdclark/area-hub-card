@@ -39,24 +39,13 @@ const button = (height) => ({
     },
   ],
 });
-// Controlled frontend snapshots exercise native icon resolution without editing
-// the real entity's state, attributes, or registry icon.
-const iconHass = (hass, icon) => {
-  const id = "binary_sensor.harness_motion";
-  const attributes = { ...hass.states[id]?.attributes, device_class: "motion" };
+// Only state snapshots change during checks. Registry icons are seeded through
+// HA's API so both hass-based and context-based native icon resolvers see them.
+const iconHass = (hass, id) => {
+  const attributes = { ...hass.states[id]?.attributes };
   delete attributes.icon;
   return {
     ...hass,
-    entities: {
-      ...hass.entities,
-      [id]: {
-        ...hass.entities[id],
-        area_id: "kitchen",
-        hidden_by: null,
-        entity_category: null,
-        icon,
-      },
-    },
     states: {
       ...hass.states,
       [id]: { ...hass.states[id], entity_id: id, state: "on", attributes },
@@ -145,8 +134,8 @@ export class Verification extends HTMLElement {
     this._hass = value;
     if (this.running) return;
     for (const card of this.cards ?? []) card.hass = value;
-    for (const { card, icon } of this.iconCases ?? [])
-      card.hass = iconHass(value, icon);
+    for (const { card, entityId } of this.iconCases ?? [])
+      card.hass = iconHass(value, entityId);
     if (!this.ready) this.mount();
   }
   async mount() {
@@ -200,15 +189,28 @@ export class Verification extends HTMLElement {
     });
     this.add("Readable alert", { alert_classes: ["door", "motion"] });
     this.iconCases = [
-      { name: "Default motion icon", icon: undefined },
-      { name: "Registry icon override", icon: "mdi:star" },
-    ].map(({ name, icon }) => {
-      const { card } = this.add(name, {
+      {
+        name: "Default motion icon",
+        entityId: "binary_sensor.harness_motion",
+        expectedIcon: "mdi:motion-sensor",
+        registryOverride: false,
+      },
+      {
+        name: "Registry icon override",
+        entityId: "binary_sensor.harness_registry_motion",
+        expectedIcon: "mdi:star",
+        registryOverride: true,
+      },
+    ].map((fixture, _index, fixtures) => {
+      const { card } = this.add(fixture.name, {
         sensor_classes: [],
         alert_classes: ["motion"],
+        exclude_entities: fixtures
+          .filter((item) => item !== fixture)
+          .map((item) => item.entityId),
       });
-      card.hass = iconHass(this._hass, icon);
-      return { card, icon };
+      card.hass = iconHass(this._hass, fixture.entityId);
+      return { ...fixture, card };
     });
     for (const position of ["bottom", "inline"])
       for (let n = 0; n <= 5; n++) {
@@ -389,7 +391,7 @@ export class Verification extends HTMLElement {
           );
         }
       }
-      for (const { card, icon } of this.iconCases) {
+      for (const { card, expectedIcon, registryOverride } of this.iconCases) {
         await card.updateComplete;
         const stateIcon = card.shadowRoot.querySelector(
           ".alert-badge ha-state-icon",
@@ -398,8 +400,8 @@ export class Verification extends HTMLElement {
         await waitForRendered(card);
         const resolved = stateIcon?.shadowRoot?.querySelector("ha-icon");
         check(
-          icon ? resolved?.icon === icon : !!resolved,
-          icon
+          resolved?.icon === expectedIcon,
+          registryOverride
             ? "alert uses entity-registry icon override"
             : "alert resolves a device-class icon without an explicit state icon",
           resolved?.icon ?? "fallback icon",
@@ -466,7 +468,7 @@ export class Verification extends HTMLElement {
             this._hass === initialHass
               ? hass
               : iconCase
-                ? iconHass(this._hass, iconCase.icon)
+                ? iconHass(this._hass, iconCase.entityId)
                 : this._hass;
         }),
       );

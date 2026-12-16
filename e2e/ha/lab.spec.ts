@@ -55,10 +55,12 @@ test("the migrated visual verification panel passes its full and narrow matrices
     await expect(
       panel.getByRole("button", { name: "Run computed checks", exact: true }),
     ).toBeEnabled({ timeout: 90_000 });
-    await expect(panel.getByRole("status")).toContainText(
-      "104/104 checks passed",
-      { timeout: 90_000 },
-    );
-    await expect(panel.getByRole("status")).not.toContainText("FAIL");
+    // The button is enabled only after the completed report and restoration.
+    // Assert that result immediately; a FAIL line will not improve with retries.
+    const report = await panel.getByRole("status").innerText();
+    expect(
+      report.split("\n").filter((line) => line.startsWith("FAIL")),
+    ).toEqual([]);
+    expect(report.split("\n")[0]).toBe("104/104 checks passed");
   }
 });

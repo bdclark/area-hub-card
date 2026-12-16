@@ -15,8 +15,6 @@ export default defineConfig({
   reporter: "list",
   use: {
     browserName: "chromium",
-    // Disposable sessions must load current resources without SW activation reloads.
-    serviceWorkers: "block",
     viewport: { width: 1280, height: 900 },
     locale: "en-US",
     actionTimeout: 15_000,

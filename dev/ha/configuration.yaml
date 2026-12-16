@@ -182,6 +182,10 @@ template:
         unique_id: area_hub_harness_motion
         device_class: motion
         state: "{{ is_state('input_boolean.harness_motion', 'on') }}"
+      - name: Harness Registry Motion
+        unique_id: area_hub_harness_registry_motion
+        device_class: motion
+        state: "{{ is_state('input_boolean.harness_motion', 'on') }}"
 
 lovelace:
   resource_mode: yaml

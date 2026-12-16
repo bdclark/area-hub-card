@@ -141,6 +141,10 @@ def environment(mode, version):
                     flush=True,
                 )
                 session = initialize(ha, version)
+                # HA 2026.5 enables service workers on literal localhost/HTTPS.
+                # Numeric loopback avoids activation reloads without Playwright's
+                # registration stub, which resolves to undefined and breaks HA.
+                session["url"] = f"http://127.0.0.1:{ha.get_exposed_port(8123)}"
                 session.update(
                     resourceDirectory=str(config / "www"),
                     buildDirectory=str(directory / "build"),
