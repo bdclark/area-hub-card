@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
+import yaml
 from fixtures import DIRECTORY, initialize
 from ha_testcontainer import HATestContainer
 from processes import consume
@@ -39,6 +40,17 @@ def prepare(config):
     if not content:
         raise RuntimeError("Downloaded Custom Card Features resource was empty")
     (www / "custom-card-features.min.js").write_bytes(content)
+    version = VERSIONS["material_you_theme"]
+    url = f"https://raw.githubusercontent.com/Nerwyn/material-you-theme/{version}/themes/material_you.yaml"
+    with urlopen(url, timeout=60) as response:
+        themes = yaml.safe_load(response.read())
+    if not isinstance(themes, dict) or not isinstance(themes.get("Material You"), dict):
+        raise RuntimeError("Downloaded Material You theme was empty or invalid")
+    # Embed the release in the disposable config, leaving the tracked fixture
+    # YAML readable by both HA and the seeding code's standard YAML loader.
+    configuration = config / "configuration.yaml"
+    with configuration.open("a") as output:
+        output.write("\n" + yaml.safe_dump({"frontend": {"themes": themes}}))
 
 
 def remove_temporary(temporary, version):

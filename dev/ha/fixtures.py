@@ -184,6 +184,9 @@ def initialize(ha, version):
         if json.loads(socket.recv()).get("type") != "auth_ok":
             raise RuntimeError("HA websocket authentication failed")
         commands = Commands(socket)
+        themes = commands.call("frontend/get_themes")["themes"]
+        if "Material You" not in themes:
+            raise RuntimeError("Material You theme did not load")
         commands.call("config/core/update", country="US", language="en", currency="USD")
         config = commands.call("get_config")
         expected = {

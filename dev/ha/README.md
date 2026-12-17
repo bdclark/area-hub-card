@@ -3,7 +3,8 @@
 The harness starts a disposable Home Assistant instance, loads a fresh build of
 Area Hub Card, and seeds the entities and dashboards used for interactive
 development and browser tests. It downloads the separately installed Custom Card
-Features resource at the version pinned in [versions.json](versions.json).
+Features resource and Material You theme at the versions pinned in
+[versions.json](versions.json).
 
 ## Setup
 
@@ -64,6 +65,17 @@ Restart the session after editing the harness configuration, dashboard seeds,
 or verification module. Copy any YAML you want to retain before closing the
 browser or pressing Ctrl-C. Both actions stop the session. Each new invocation
 gets fresh configuration, temporary files, and a loopback port.
+
+### Material You theme
+
+Each session installs [Material You 5.0.12](https://github.com/Nerwyn/material-you-theme/tree/5.0.12)
+and verifies that Home Assistant loaded it. Open your user profile from the
+sidebar, then select **Material You** under **Browser settings → Theme**. You can
+switch between light and dark mode there. The selection lasts for that browser
+session; select it again after starting a new harness session.
+
+This installs the standalone theme YAML. The separate Material You Utilities
+companion module and optional fonts are not installed.
 
 ## Fixtures and dashboards
 

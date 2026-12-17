@@ -11,6 +11,40 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import environment
+import yaml
+
+
+class PreparationTests(unittest.TestCase):
+    def test_downloaded_theme_is_available_in_the_disposable_configuration(self):
+        with TemporaryDirectory() as directory:
+            config = Path(directory)
+            with patch.object(environment, "urlopen") as download:
+                download.return_value.__enter__.return_value.read.side_effect = [
+                    b"// custom card features",
+                    b"Material You:\n  primary-color: '#4C5C92'\n",
+                ]
+                environment.prepare(config)
+            configuration = yaml.safe_load((config / "configuration.yaml").read_text())
+            self.assertEqual(
+                configuration["frontend"]["themes"]["Material You"]["primary-color"],
+                "#4C5C92",
+            )
+            self.assertIn("template", configuration)
+            self.assertEqual(download.call_count, 2)
+            self.assertIn(
+                "/material-you-theme/5.0.12/themes/material_you.yaml",
+                download.call_args.args[0],
+            )
+
+    def test_missing_theme_stops_preparation(self):
+        with TemporaryDirectory() as directory:
+            with patch.object(environment, "urlopen") as download:
+                download.return_value.__enter__.return_value.read.side_effect = [
+                    b"// custom card features",
+                    b"",
+                ]
+                with self.assertRaisesRegex(RuntimeError, "theme was empty or invalid"):
+                    environment.prepare(Path(directory))
 
 
 class LifecycleTests(unittest.TestCase):
