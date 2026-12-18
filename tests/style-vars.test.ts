@@ -172,6 +172,70 @@ describe("per-card styling", () => {
     expect(result.values.has("--area-hub-card-icon-size")).toBe(false);
   });
 
+  it("restores quotes escaped by the template engine before checking a card property", () => {
+    vi.mocked(CSS.supports).mockImplementation(
+      (property: string, value?: string) =>
+        property.startsWith("--") ||
+        (property === "background" && value === 'url("/local/a.png")'),
+    );
+    vi.mocked(renderTemplate).mockReturnValue("url(&quot;/local/a.png&quot;)");
+    const result = resolveStyleVars(
+      {
+        area: "kitchen",
+        style_vars: {
+          "--area-hub-card-background": '{{ "url(\\"/local/a.png\\")" }}',
+        },
+      },
+      {},
+    );
+    expect(result.values.get("--area-hub-card-background")).toBe(
+      'url("/local/a.png")',
+    );
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("restores escaped characters in unrelated custom properties", () => {
+    vi.mocked(renderTemplate)
+      .mockReturnValueOnce("&#39;Roboto&#39;, sans-serif")
+      .mockReturnValueOnce("a &amp; b &lt;c&gt; &amp;lt;")
+      .mockReturnValueOnce("calc(100% - 4px)");
+    const result = resolveStyleVars(
+      {
+        area: "kitchen",
+        style_vars: {
+          "--my-font": "{{ font }}",
+          "--my-text": "{{ text }}",
+          "--my-size": "{{ size }}",
+        },
+      },
+      {},
+    );
+    expect([...result.values]).toEqual([
+      ["--my-font", "'Roboto', sans-serif"],
+      // A single pass keeps an expression's literal "&lt;" intact.
+      ["--my-text", "a & b <c> &lt;"],
+      ["--my-size", "calc(100% - 4px)"],
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("leaves templates unrendered and silent until the template engine is ready", () => {
+    vi.stubGlobal("haNunjucks", undefined);
+    const result = resolveStyleVars(
+      {
+        area: "kitchen",
+        style_vars: {
+          "--area-hub-card-border-color": "{{ states('sensor.source') }}",
+          "--feature-height": "56px",
+        },
+      },
+      { states: {} },
+    );
+    expect([...result.values]).toEqual([["--feature-height", "56px"]]);
+    expect(result.warnings).toEqual([]);
+    expect(renderTemplate).not.toHaveBeenCalled();
+  });
+
   it("rejects a malformed top-level map but keeps bad individual entries local", () => {
     const card = new AreaHubCard();
     expect(() => card.setConfig({ area: "kitchen", style_vars: [] })).toThrow(

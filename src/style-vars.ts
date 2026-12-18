@@ -1,5 +1,5 @@
-import { renderTemplate } from "ha-nunjucks";
 import { AreaHubConfig, isRecord } from "./config";
+import { renderTemplateValue } from "./template-render";
 
 const cardProperties: Readonly<Record<string, string>> = {
   "--area-hub-card-primary-font-size": "font-size",
@@ -95,17 +95,12 @@ export function prepareStyleVars(
         return (hass) => {
           if (!isRecord(hass)) return { key };
           try {
-            // Detection includes line breaks, unlike the package's default check.
-            return checkedValue(
-              key,
-              path,
-              renderTemplate(
-                hass as unknown as Parameters<typeof renderTemplate>[0],
-                configured,
-                undefined,
-                false,
-              ),
+            const rendered = renderTemplateValue(
+              hass as unknown as Parameters<typeof renderTemplateValue>[0],
+              configured,
             );
+            if (rendered === undefined) return { key };
+            return checkedValue(key, path, rendered);
           } catch {
             return { key, warning: `${path}: template could not be rendered` };
           }
