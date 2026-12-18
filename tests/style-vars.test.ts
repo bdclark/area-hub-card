@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { renderTemplate } from "ha-nunjucks";
+import { renderTemplateValue } from "../src/template-render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AreaHubCard } from "../src/area-hub-card";
 import { AreaHubCardEditor } from "../src/area-hub-card-editor";
@@ -45,12 +45,12 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
-  vi.mocked(renderTemplate).mockReset();
+  vi.mocked(renderTemplateValue).mockReset();
 });
 
 describe("per-card styling", () => {
   it("checks static CSS once per configuration while templates follow every state update", () => {
-    vi.mocked(renderTemplate).mockImplementation(
+    vi.mocked(renderTemplateValue).mockImplementation(
       (hass) => hass.states["sensor.source"]?.state ?? "",
     );
     const card = new AreaHubCard();
@@ -74,7 +74,7 @@ describe("per-card styling", () => {
     const calls = vi.mocked(CSS.supports).mock.calls;
     expect(calls.filter(([key]) => key.startsWith("--"))).toHaveLength(2);
     expect(calls.filter(([key]) => key === "font-size")).toHaveLength(1);
-    expect(renderTemplate).toHaveBeenCalledTimes(3);
+    expect(renderTemplateValue).toHaveBeenCalledTimes(3);
     config.style_vars["--area-hub-card-primary-font-size"] = "red";
     card.setConfig(config);
     expect(
@@ -150,7 +150,7 @@ describe("per-card styling", () => {
   });
 
   it("passes rendered scalars through only when their target accepts them", () => {
-    vi.mocked(renderTemplate)
+    vi.mocked(renderTemplateValue)
       .mockReturnValueOnce(false)
       .mockReturnValueOnce(600 as unknown as string)
       .mockReturnValueOnce(Number.POSITIVE_INFINITY as unknown as string);
@@ -185,7 +185,7 @@ describe("per-card styling", () => {
   it("replaces and removes instance overrides as template state changes", async () => {
     const template =
       "{{ 'red' if is_state('binary_sensor.light', 'on') else None }}";
-    vi.mocked(renderTemplate).mockImplementation((hass) =>
+    vi.mocked(renderTemplateValue).mockImplementation((hass) =>
       hass.states["binary_sensor.light"]?.state === "on" ? "red" : "",
     );
     const a = new AreaHubCard();
@@ -216,11 +216,9 @@ describe("per-card styling", () => {
     );
     a.setConfig({ area: "kitchen" });
     expect(a.style.getPropertyValue("--area-hub-card-border-color")).toBe("");
-    expect(renderTemplate).toHaveBeenCalledWith(
+    expect(renderTemplateValue).toHaveBeenCalledWith(
       expect.objectContaining({ states: expect.any(Object) }),
       template,
-      undefined,
-      false,
     );
   });
 
@@ -230,15 +228,8 @@ describe("per-card styling", () => {
   ])(
     "renders multiline templates and removes stale values when state changes: %s",
     (template) => {
-      // Model the dependency's single-line detection so this fails if its default
-      // validation is accidentally enabled again. The live HA check uses the engine.
-      vi.mocked(renderTemplate).mockImplementation(
-        (hass, source, _context, validate = true) => {
-          if (validate && !/{{.*?}}|{%.*?%}/.test(source)) return source;
-          return hass.states["binary_sensor.light"]?.state === "on"
-            ? "red"
-            : "";
-        },
+      vi.mocked(renderTemplateValue).mockImplementation((hass) =>
+        hass.states["binary_sensor.light"]?.state === "on" ? "red" : "",
       );
       const card = new AreaHubCard();
       const config = {
@@ -261,7 +252,7 @@ describe("per-card styling", () => {
   );
 
   it("keeps rendering after template errors and rejects card-owned booleans", async () => {
-    vi.mocked(renderTemplate)
+    vi.mocked(renderTemplateValue)
       .mockReturnValueOnce(true)
       .mockImplementationOnce(() => {
         throw new Error("bad template");

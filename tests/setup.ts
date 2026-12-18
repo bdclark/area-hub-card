@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
-// The published package imports JSON without a Node import attribute. Vite
-// bundles that entry for browsers; unit tests replace only its rendering edge.
-vi.mock("ha-nunjucks", () => ({
-  renderTemplate: vi.fn((_hass: unknown, template: string) => template),
+// Most unit tests isolate the CSS rendering boundary. The template-render suite
+// opts into the real package and its environment instead.
+vi.mock("../src/template-render", () => ({
+  renderTemplateValue: vi.fn((_hass: unknown, template: string) => template),
 }));
