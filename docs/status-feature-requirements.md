@@ -1383,6 +1383,9 @@ or invalid results remove the previous local override rather than leaving stale
 styling, and warn about that property. One invalid property must not affect
 other styling, items, or the host.
 
+An item with a valid `entity` also receives it as the template variable
+`entity` in its `style_vars` templates, whatever its type.
+
 Validate each public variable's concrete value with one browser check, as AH-13
 does for card variables:
 
