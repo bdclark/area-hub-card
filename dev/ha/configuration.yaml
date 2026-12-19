@@ -68,6 +68,18 @@ input_text:
     max: 255
     initial: Short
 
+# Drives the lock and leak fixtures through every availability state, so a
+# browser check can set a real entity to unknown or unavailable.
+input_select:
+  harness_lock_mode:
+    name: Harness Lock Mode
+    options: [locked, unlocked, unknown, unavailable]
+    initial: locked
+  harness_leak_mode:
+    name: Harness Leak Mode
+    options: [dry, wet, unknown, unavailable]
+    initial: dry
+
 template:
   - light:
       - name: Harness Light
@@ -81,6 +93,25 @@ template:
           action: input_boolean.turn_off
           target:
             entity_id: input_boolean.harness_light
+    lock:
+      - name: Harness Lock
+        unique_id: area_hub_harness_lock
+        state: >-
+          {% set mode = states('input_select.harness_lock_mode') %}
+          {{ none if mode == 'unknown' else mode == 'locked' }}
+        availability: "{{ not is_state('input_select.harness_lock_mode', 'unavailable') }}"
+        lock:
+          action: input_select.select_option
+          target:
+            entity_id: input_select.harness_lock_mode
+          data:
+            option: locked
+        unlock:
+          action: input_select.select_option
+          target:
+            entity_id: input_select.harness_lock_mode
+          data:
+            option: unlocked
     switch:
       - name: Harness Switch
         unique_id: area_hub_harness_switch
@@ -188,6 +219,13 @@ template:
         unique_id: area_hub_harness_motion
         device_class: motion
         state: "{{ is_state('input_boolean.harness_motion', 'on') }}"
+      - name: Harness Leak
+        unique_id: area_hub_harness_leak
+        device_class: moisture
+        state: >-
+          {% set mode = states('input_select.harness_leak_mode') %}
+          {{ none if mode == 'unknown' else mode == 'wet' }}
+        availability: "{{ not is_state('input_select.harness_leak_mode', 'unavailable') }}"
       - name: Harness Registry Motion
         unique_id: area_hub_harness_registry_motion
         device_class: motion

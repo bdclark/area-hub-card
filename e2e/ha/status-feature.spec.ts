@@ -2,7 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test, resetEditor } from "./test-session.ts";
 import { readSession } from "../../dev/ha/session.ts";
 import { openCardEditor } from "./editor.ts";
+import { openEditor } from "./status-editor-helpers.ts";
 import {
+  expectFixtureState,
   featureDashboard,
   setFixtureState,
   type EditorDashboard,
@@ -880,4 +882,501 @@ test("a feature style height is ignored with a warning once item_height is set",
         "takes precedence over the height set in style_vars, which is ignored",
     },
   ]);
+});
+
+interface DriverHass {
+  callService(
+    domain: string,
+    service: string,
+    data: Record<string, unknown>,
+  ): Promise<unknown>;
+  callWS<T>(message: Record<string, unknown>): Promise<T>;
+  callApi(method: string, path: string, data?: unknown): Promise<unknown>;
+}
+
+const callService = (
+  page: Page,
+  domain: string,
+  service: string,
+  data: Record<string, unknown>,
+) =>
+  page.evaluate(
+    ({ domain, service, data }) =>
+      (
+        document.querySelector("home-assistant") as HTMLElement & {
+          hass: DriverHass;
+        }
+      ).hass.callService(domain, service, data),
+    { domain, service, data },
+  );
+
+/** Drive a harness helper, then wait for the entity it backs to follow. */
+async function setMode(
+  page: Page,
+  helper: "harness_lock_mode" | "harness_leak_mode",
+  option: string,
+  entity: string,
+  state: string,
+) {
+  await callService(page, "input_select", "select_option", {
+    entity_id: `input_select.${helper}`,
+    option,
+  });
+  await expectFixtureState(page, entity, state);
+}
+
+/**
+ * Create or remove a state that no integration backs, through the real API.
+ * Removing a state that is already gone is not an error.
+ */
+const setBareState = (page: Page, entity: string, state: string | undefined) =>
+  page.evaluate(
+    async ({ entity, state }) => {
+      const { hass } = document.querySelector(
+        "home-assistant",
+      ) as HTMLElement & { hass: DriverHass };
+      if (state === undefined)
+        await hass.callApi("DELETE", `states/${entity}`).catch(() => undefined);
+      else await hass.callApi("POST", `states/${entity}`, { state });
+    },
+    { entity, state },
+  );
+
+/** A CSS value resolved the way the feature itself resolves it. */
+const resolveCss = (feature: Locator, property: string, value: string) =>
+  feature.evaluate(
+    (element, { property, value }) => {
+      // Inside an item, where the feature's private color variables are set.
+      const root =
+        element.shadowRoot?.querySelector(".item") ??
+        element.shadowRoot ??
+        element;
+      const probe = document.createElement("div");
+      probe.style.setProperty(property, value);
+      root.append(probe);
+      const result = getComputedStyle(probe).getPropertyValue(property);
+      probe.remove();
+      return result;
+    },
+    { property, value },
+  );
+
+const iconOf = (item: Locator) =>
+  item.locator("ha-icon").evaluate((el) => (el as { icon?: string }).icon);
+
+test("alerts row: tinting, hiding, availability, lock and switch rules, and a blank entity", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const feature = await showStatus(page, {
+    items: [
+      entityItem("binary_sensor.harness_motion"),
+      entityItem("binary_sensor.harness_leak", {
+        color: "red",
+        hide_when_inactive: true,
+      }),
+      entityItem("light.harness_light"),
+      entityItem("switch.harness_switch"),
+      entityItem("lock.harness_lock", { name: "Plain lock" }),
+      entityItem("lock.harness_lock", { name: "Teal lock", color: "teal" }),
+      entityItem("switch.harness_switch", {
+        name: "Amber switch",
+        active_states: [],
+        color: "amber",
+      }),
+      { type: "entity", entity: "" },
+    ],
+  });
+  const named = (title: string) =>
+    items(feature).and(feature.locator(`[title^="${title}"]`));
+  const motion = named("Harness Motion");
+  const leak = named("Harness Leak");
+  const light = named("Harness Light");
+  const plainSwitch = named("Harness Switch");
+  const plainLock = named("Plain lock");
+  const tealLock = named("Teal lock");
+  const amberSwitch = named("Amber switch");
+
+  const neutralBackground = () =>
+    resolveCss(
+      feature,
+      "background-color",
+      "color-mix(in srgb, var(--primary-text-color) 8%, transparent)",
+    );
+  const tint = (color: string) =>
+    resolveCss(
+      feature,
+      "background-color",
+      `color-mix(in srgb, var(${color}) 20%, transparent)`,
+    );
+  const neutralIcon = () =>
+    resolveCss(feature, "color", "var(--_neutral-icon)");
+  const expectNeutral = async (item: Locator) => {
+    await expect(item).toHaveCSS("background-color", await neutralBackground());
+    await expect(item).toHaveCSS("color", await neutralIcon());
+  };
+
+  try {
+    // The default active color is the host's primary color.
+    expect(await resolveCss(feature, "color", "var(--_active-color)")).toBe(
+      await resolveCss(feature, "color", "var(--primary-color)"),
+    );
+    await setFixtureState(page, "off");
+    await callService(page, "input_boolean", "turn_off", {
+      entity_id: "input_boolean.harness_motion",
+    });
+    await expectFixtureState(page, "binary_sensor.harness_motion", "off");
+    await setMode(
+      page,
+      "harness_leak_mode",
+      "dry",
+      "binary_sensor.harness_leak",
+      "off",
+    );
+    await setMode(
+      page,
+      "harness_lock_mode",
+      "locked",
+      "lock.harness_lock",
+      "locked",
+    );
+
+    // Everything but the dry leak sensor and the blank entity is shown.
+    await expect(items(feature)).toHaveCount(6);
+    await expect(leak).toHaveCount(0);
+    const blank = (await featureProblems(feature)).filter(
+      (problem) => problem.path === "items[7].entity",
+    );
+    expect(blank).toHaveLength(1);
+    expect(blank[0]?.level).toBe("diagnostic");
+
+    // Motion: tinted when on, neutral when off, in the same place.
+    const before = await motion.boundingBox();
+    await expectNeutral(motion);
+    await expect(motion).toHaveClass(/inactive/);
+    await callService(page, "input_boolean", "turn_on", {
+      entity_id: "input_boolean.harness_motion",
+    });
+    await expect(motion).toHaveClass(/active/);
+    await expect(motion).toHaveCSS(
+      "background-color",
+      await tint("--_active-color"),
+    );
+    expect(await motion.boundingBox()).toEqual(before);
+    await callService(page, "input_boolean", "turn_off", {
+      entity_id: "input_boolean.harness_motion",
+    });
+    await expect(motion).toHaveClass(/inactive/);
+    await expectNeutral(motion);
+    expect(await motion.boundingBox()).toEqual(before);
+
+    // The leak sensor appears red when wet.
+    await setMode(
+      page,
+      "harness_leak_mode",
+      "wet",
+      "binary_sensor.harness_leak",
+      "on",
+    );
+    await expect(leak).toHaveCount(1);
+    await expect(leak).toHaveClass(/active/);
+    await expect(leak).toHaveCSS("background-color", await tint("--red-color"));
+    await expect(leak).toHaveCSS(
+      "color",
+      await resolveCss(feature, "color", "var(--red-color)"),
+    );
+
+    // Unavailable: visible, neutral, a marker, and never red.
+    await setMode(
+      page,
+      "harness_leak_mode",
+      "unavailable",
+      "binary_sensor.harness_leak",
+      "unavailable",
+    );
+    await expect(leak).toHaveCount(1);
+    await expect(leak).toHaveClass(/unavailable/);
+    await expect(leak.locator(".marker")).toHaveText("?");
+    await expectNeutral(leak);
+
+    // Unknown: neutral, no marker, still visible.
+    await setMode(
+      page,
+      "harness_leak_mode",
+      "unknown",
+      "binary_sensor.harness_leak",
+      "unknown",
+    );
+    await expect(leak).toHaveCount(1);
+    await expect(leak).toHaveClass(/inactive/);
+    await expect(leak).not.toHaveClass(/unavailable/);
+    await expect(leak.locator(".marker")).toHaveCount(0);
+    await expectNeutral(leak);
+    await setMode(
+      page,
+      "harness_leak_mode",
+      "dry",
+      "binary_sensor.harness_leak",
+      "off",
+    );
+    await expect(leak).toHaveCount(0);
+
+    // Light and switch tint when on and are neutral when off.
+    await expectNeutral(light);
+    await expectNeutral(plainSwitch);
+    await setFixtureState(page, "on");
+    for (const item of [light, plainSwitch]) {
+      await expect(item).toHaveClass(/active/);
+      await expect(item).toHaveCSS(
+        "background-color",
+        await tint("--_active-color"),
+      );
+    }
+    await setFixtureState(page, "off");
+    await expect(light).toHaveClass(/inactive/);
+    await expectNeutral(light);
+    await expectNeutral(plainSwitch);
+
+    // A lock with no active rule is never tinted, locked or unlocked.
+    const entityIcon = (item: Locator) =>
+      item.locator("ha-state-icon").evaluate((el) => {
+        const icon = el as HTMLElement & {
+          stateObj?: { state: string };
+        };
+        return icon.stateObj?.state;
+      });
+    for (const [mode, state] of [
+      ["locked", "locked"],
+      ["unlocked", "unlocked"],
+    ] as const) {
+      await setMode(
+        page,
+        "harness_lock_mode",
+        mode,
+        "lock.harness_lock",
+        state,
+      );
+      await expect(plainLock).toHaveClass(/plain/);
+      await expect.poll(() => entityIcon(plainLock)).toBe(state);
+      await expectNeutral(plainLock);
+    }
+    // The real lock service moves it too.
+    await callService(page, "lock", "lock", { entity_id: "lock.harness_lock" });
+    await expectFixtureState(page, "lock.harness_lock", "locked");
+    await expectNeutral(plainLock);
+
+    // The teal lock keeps its icon accent at every state except unavailable,
+    // and its surface stays neutral.
+    const teal = await resolveCss(feature, "color", "var(--teal-color)");
+    for (const [mode, state] of [
+      ["locked", "locked"],
+      ["unlocked", "unlocked"],
+      ["unknown", "unknown"],
+    ] as const) {
+      await setMode(
+        page,
+        "harness_lock_mode",
+        mode,
+        "lock.harness_lock",
+        state,
+      );
+      await expect(tealLock).toHaveClass(/plain/);
+      await expect(tealLock).toHaveCSS("color", teal);
+      await expect(tealLock).toHaveCSS(
+        "background-color",
+        await neutralBackground(),
+      );
+    }
+    await expectNeutral(plainLock);
+    await setMode(
+      page,
+      "harness_lock_mode",
+      "unavailable",
+      "lock.harness_lock",
+      "unavailable",
+    );
+    await expect(tealLock).toHaveClass(/unavailable/);
+    await expect(tealLock.locator(".marker")).toHaveText("?");
+    await expectNeutral(tealLock);
+    await setMode(
+      page,
+      "harness_lock_mode",
+      "locked",
+      "lock.harness_lock",
+      "locked",
+    );
+
+    // The amber switch is never tinted, on or off, and keeps its accent.
+    const amber = await resolveCss(feature, "color", "var(--amber-color)");
+    for (const state of ["on", "off"] as const) {
+      await setFixtureState(page, state);
+      await expect(amberSwitch).toHaveClass(/plain/);
+      await expect(amberSwitch).toHaveCSS("color", amber);
+      await expect(amberSwitch).toHaveCSS(
+        "background-color",
+        await neutralBackground(),
+      );
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await setMode(
+      page,
+      "harness_leak_mode",
+      "dry",
+      "binary_sensor.harness_leak",
+      "off",
+    );
+    await setMode(
+      page,
+      "harness_lock_mode",
+      "locked",
+      "lock.harness_lock",
+      "locked",
+    );
+    await callService(page, "input_boolean", "turn_off", {
+      entity_id: "input_boolean.harness_motion",
+    });
+    await setFixtureState(page, "on");
+  }
+});
+
+test("a removed entity shows the not-found indicator and never takes its color", async ({
+  page,
+}) => {
+  const bare = "binary_sensor.harness_removed_leak";
+  const feature = await showStatus(page, {
+    items: [entityItem(bare, { color: "red", hide_when_inactive: true })],
+  });
+  const item = items(feature);
+  try {
+    // A real state that is off keeps the hide-when-inactive item hidden.
+    await setBareState(page, bare, "off");
+    await expectFixtureState(page, bare, "off");
+    await expect(item).toHaveCount(0);
+    await setBareState(page, bare, "on");
+    await expect(item).toHaveClass(/active/);
+    await expect(item).toHaveCSS(
+      "background-color",
+      await resolveCss(
+        feature,
+        "background-color",
+        "color-mix(in srgb, var(--red-color) 20%, transparent)",
+      ),
+    );
+
+    await setBareState(page, bare, "unavailable");
+    await expect(item).toHaveClass(/unavailable/);
+    await expect(item.locator(".marker")).toHaveText("?");
+    await expect(item).toHaveCSS(
+      "color",
+      await resolveCss(feature, "color", "var(--_neutral-icon)"),
+    );
+
+    await setBareState(page, bare, undefined);
+    await expect(item).toHaveClass(/unavailable/);
+    await expect(item.locator(".marker")).toHaveText("?");
+    await expect.poll(() => iconOf(item)).toBe("mdi:link-variant-off");
+    await expect(item).toHaveAttribute("title", `${bare}, Not found`);
+    await expect(item).toHaveCSS(
+      "color",
+      await resolveCss(feature, "color", "var(--_neutral-icon)"),
+    );
+    await expect(item).toHaveCSS(
+      "background-color",
+      await resolveCss(
+        feature,
+        "background-color",
+        "color-mix(in srgb, var(--primary-text-color) 8%, transparent)",
+      ),
+    );
+  } finally {
+    await setBareState(page, bare, undefined);
+  }
+});
+
+test("a device rename changes the default name but not an entity-only name", async ({
+  page,
+}) => {
+  const session = readSession();
+  await page.goto(session.url);
+  await page.waitForFunction(
+    () =>
+      typeof (document.querySelector("home-assistant") as { hass?: unknown })
+        ?.hass === "object",
+  );
+  // The Sun integration ships with the harness's default configuration and
+  // gives a real registry device with entities named after it.
+  const target = await page.evaluate(async () => {
+    const { hass } = document.querySelector("home-assistant") as HTMLElement & {
+      hass: DriverHass & { states: Record<string, unknown> };
+    };
+    const entries = await hass.callWS<
+      { entity_id: string; device_id: string | null; disabled_by: unknown }[]
+    >({ type: "config/entity_registry/list" });
+    const entry = entries.find(
+      (item) =>
+        item.entity_id.startsWith("sensor.sun_") &&
+        item.device_id &&
+        !item.disabled_by &&
+        item.entity_id in hass.states,
+    );
+    return entry ? { entity: entry.entity_id, device: entry.device_id! } : null;
+  });
+  expect(target, "an enabled entity on a real device").not.toBeNull();
+  const { entity, device } = target!;
+
+  const feature = await showStatus(page, {
+    items: [
+      entityItem(entity),
+      entityItem(entity, { name: { type: "entity" } }),
+    ],
+  });
+  const rename = (name: string | null) =>
+    page.evaluate(
+      ({ device, name }) =>
+        (
+          document.querySelector("home-assistant") as HTMLElement & {
+            hass: DriverHass;
+          }
+        ).hass.callWS({
+          type: "config/device_registry/update",
+          device_id: device,
+          name_by_user: name,
+        }),
+      { device, name },
+    );
+  const original = items(feature);
+  await expect(original).toHaveCount(2);
+  const labels = async () => [
+    await original.nth(0).getAttribute("title"),
+    await original.nth(1).getAttribute("title"),
+  ];
+  const [withDevice, entityOnly] = await labels();
+  expect(withDevice).toMatch(/^Sun /);
+  expect(entityOnly).not.toMatch(/^Sun /);
+  expect(withDevice).toContain(entityOnly!.split(",")[0]!);
+  try {
+    await rename("Renamed Device");
+    await expect(original.nth(0)).toHaveAttribute("title", /^Renamed Device /);
+    expect(await original.nth(1).getAttribute("title")).toBe(entityOnly);
+    await expect(original.nth(0).locator("button")).toHaveAccessibleName(
+      /^Renamed Device /,
+    );
+    await expect(original.nth(1).locator("button")).toHaveAccessibleName(
+      entityOnly!,
+    );
+  } finally {
+    await rename(null);
+  }
+  await expect(original.nth(0)).toHaveAttribute("title", withDevice!);
+});
+
+test("the editor reports a missing entity under its Entity field", async ({
+  page,
+}) => {
+  const { editor } = await openEditor(page, [
+    entityItem("binary_sensor.harness_removed_leak"),
+  ]);
+  await expect(editor.getByText("Entity not found")).toBeVisible();
 });

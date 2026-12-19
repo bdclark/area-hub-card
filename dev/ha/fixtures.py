@@ -10,6 +10,10 @@ import yaml
 
 DIRECTORY = Path(__file__).resolve().parent
 
+# The lock and leak fixtures stay outside Kitchen so the card's area counts,
+# alerts, and sensor summaries are unchanged by them.
+OUTSIDE_AREA = {"lock.harness_lock", "binary_sensor.harness_leak"}
+
 
 def load_yaml(path):
     return yaml.safe_load(path.read_text())
@@ -90,7 +94,7 @@ def seed(ha, commands, configuration):
             "config/entity_registry/update",
             entity_id=entity_id,
             **fields,
-            area_id="kitchen",
+            area_id=None if desired in OUTSIDE_AREA else "kitchen",
             icon="mdi:star"
             if desired == "binary_sensor.harness_registry_motion"
             else None,
@@ -109,7 +113,7 @@ def seed(ha, commands, configuration):
         )
         if (
             entry.get("entity_id") != desired
-            or entry.get("area_id") != "kitchen"
+            or entry.get("area_id") != (None if desired in OUTSIDE_AREA else "kitchen")
             or entry.get("labels") != expected_labels
             or entry.get("icon") != expected_icon
         ):
@@ -121,7 +125,10 @@ def seed(ha, commands, configuration):
         temperature_entity_id=None,
         humidity_entity_id=None,
     )
-    initial = {}
+    initial = {
+        f"input_select.{name}": definition["initial"]
+        for name, definition in configuration["input_select"].items()
+    }
     for name, definition in configuration["input_boolean"].items():
         entity_id = f"input_boolean.{name}"
         state = "on" if definition.get("initial", False) else "off"

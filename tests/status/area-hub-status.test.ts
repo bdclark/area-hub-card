@@ -39,6 +39,23 @@ const items = (element: Element) => [
   ...element.shadowRoot!.querySelectorAll<HTMLElement>(".item"),
 ];
 
+describe("target size", () => {
+  it("marks interactive items so a small one reserves a 24px layout box", async () => {
+    const { element } = await mount(
+      {
+        items: [
+          { type: "entity", entity: "light.a" },
+          { type: "entity", entity: "light.a", tap_action: { action: "none" } },
+        ],
+      },
+      [stateObject("light.a", "on")],
+    );
+    expect(
+      items(element).map((i) => i.classList.contains("interactive")),
+    ).toEqual([true, false]);
+  });
+});
+
 describe("rendering", () => {
   it("renders a named list of passive items with hidden label text and a title", async () => {
     const { element } = await mount(

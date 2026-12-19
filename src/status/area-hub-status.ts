@@ -67,6 +67,12 @@ export class AreaHubStatus extends LitElement {
       color: var(--area-hub-status-plain-color, var(--_neutral-icon));
       --mdc-icon-size: var(--area-hub-status-icon-size, 18px);
     }
+    /* An interactive item whose visible shape is under 24px reserves a 24x24
+       layout box around it, so targets do not crowd. Margins reserve the space
+       without enlarging the pointer target, which stays the visible shape. */
+    .item.interactive {
+      margin: calc(max(0px, 24px - var(--feature-height)) / 2);
+    }
     .item.inactive,
     .item.unavailable {
       color: var(--area-hub-status-inactive-color, var(--_neutral-icon));
@@ -120,6 +126,9 @@ export class AreaHubStatus extends LitElement {
     ha-state-icon {
       display: flex;
       flex: none;
+      /* ha-state-icon inherits a 1.4 line height, which would keep an
+         indicator taller than a small item_height. */
+      height: var(--mdc-icon-size);
     }
     .target {
       /* A native button laid over the item: the item keeps its own layout and
@@ -287,7 +296,7 @@ export class AreaHubStatus extends LitElement {
     for (const [key, value] of item.styleVars) style[key] = value;
     const chip = item.chipText !== undefined;
     return html`<div
-      class="item ${chip ? "chip" : "indicator"} ${item.appearance}"
+      class="item ${chip ? "chip" : "indicator"} ${item.appearance} ${item.tap ? "interactive" : ""}"
       role="listitem"
       title=${item.label}
       style=${Object.keys(style).length ? styleMap(style) : nothing}
