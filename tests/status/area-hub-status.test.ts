@@ -353,6 +353,78 @@ describe("feature properties", () => {
   });
 });
 
+describe("chips", () => {
+  const chip = (extra = {}) => ({
+    type: "entity",
+    entity: "sensor.a",
+    name: "Temp",
+    state_content: "state",
+    ...extra,
+  });
+
+  it("renders the icon and visible text as decoration beside the hidden label", async () => {
+    const { element } = await mount({ items: [chip()] }, [
+      stateObject("sensor.a", "21.5"),
+    ]);
+    const [item] = items(element);
+    expect(item?.classList.contains("chip")).toBe(true);
+    expect(item?.classList.contains("indicator")).toBe(false);
+    expect(item?.getAttribute("role")).toBe("listitem");
+    expect(item?.getAttribute("title")).toBe("Temp, 21.5");
+    const text = item?.querySelector(".chip-text");
+    expect(text?.textContent).toBe("21.5");
+    expect(text?.getAttribute("aria-hidden")).toBe("true");
+    expect(item?.querySelector(".sr-only")?.textContent).toBe("Temp, 21.5");
+    expect(item?.querySelector("button")).toBeNull();
+  });
+
+  it("shows a dash without a marker while unavailable, and keeps the full text in the title", async () => {
+    const { element } = await mount({ items: [chip()] }, [
+      stateObject("sensor.a", "unavailable"),
+    ]);
+    const [item] = items(element);
+    expect(item?.querySelector(".chip-text")?.textContent).toBe("—");
+    expect(item?.querySelector(".marker")).toBeNull();
+    expect(item?.getAttribute("title")).toBe("Temp, Unavailable");
+    expect(item?.querySelector(".sr-only")?.textContent).not.toContain("—");
+  });
+
+  it("updates the text on a state change and stays a chip", async () => {
+    const { element, hass } = await mount({ items: [chip()] }, [
+      stateObject("sensor.a", "1"),
+    ]);
+    element.hass = makeHass([stateObject("sensor.a", "2")]);
+    await element.updateComplete;
+    expect(items(element)[0]?.querySelector(".chip-text")?.textContent).toBe(
+      "2",
+    );
+    element.hass = { ...hass, states: {} };
+    await element.updateComplete;
+    expect(items(element)[0]?.classList.contains("chip")).toBe(true);
+    expect(items(element)[0]?.querySelector(".chip-text")?.textContent).toBe(
+      "—",
+    );
+  });
+
+  it("mixes chips and indicators in configured order", async () => {
+    const { element } = await mount(
+      {
+        items: [
+          { type: "entity", entity: "light.a", name: "Lamp" },
+          chip(),
+          { type: "entity", entity: "light.a", name: "Lamp 2" },
+        ],
+      },
+      [stateObject("light.a", "on"), stateObject("sensor.a", "3")],
+    );
+    expect(items(element).map((i) => i.classList.contains("chip"))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+});
+
 describe("static styles", () => {
   const css = () =>
     (
@@ -369,6 +441,24 @@ describe("static styles", () => {
   it("draws a two-tone focus ring inside the item", () => {
     expect(css()).toMatch(/\.item:focus-visible\s*{[^}]*outline-offset:\s*-/);
     expect(css()).toMatch(/\.item:focus-visible\s*{[^}]*box-shadow:\s*inset/);
+  });
+
+  it("caps chip width and truncates only the text", () => {
+    expect(css()).toMatch(
+      /\.chip\s*{[^}]*max-width:\s*var\(--area-hub-status-chip-max-width,\s*160px\)/,
+    );
+    expect(css()).toMatch(/\.chip-text\s*{[^}]*text-overflow:\s*ellipsis/);
+    expect(css()).toMatch(/ha-state-icon\s*{[^}]*flex:\s*none/);
+  });
+
+  it("draws the unavailable dash in the neutral icon color", () => {
+    expect(css()).toMatch(
+      /\.item\.unavailable \.chip-text\s*{[^}]*color:\s*inherit/,
+    );
+  });
+
+  it("hides empty chip text so no gap remains", () => {
+    expect(css()).toMatch(/\.chip-text:empty\s*{[^}]*display:\s*none/);
   });
 
   it("adjusts borders for forced colors", () => {

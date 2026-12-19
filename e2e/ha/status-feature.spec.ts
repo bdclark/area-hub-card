@@ -93,6 +93,101 @@ test("registers with the bundle and renders compact entity indicators", async ({
   }
 });
 
+async function setHarnessValue(
+  page: Page,
+  domain: "input_number" | "input_text",
+  entity: string,
+  value: number | string,
+) {
+  await page.evaluate(
+    async ({ domain, entity, value }) => {
+      const { hass } = document.querySelector(
+        "home-assistant",
+      ) as HTMLElement & {
+        hass: {
+          callService(
+            domain: string,
+            service: string,
+            data: Record<string, unknown>,
+          ): Promise<unknown>;
+        };
+      };
+      await hass.callService(domain, "set_value", {
+        entity_id: `${domain}.${entity}`,
+        value,
+      });
+    },
+    { domain, entity, value },
+  );
+}
+
+test("renders entity chips with formatted state, the width cap, and a dash when not found", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const longText =
+    "A deliberately long note that cannot fit inside one hundred and sixty pixels";
+  const feature = await showStatus(page, {
+    items: [
+      entityItem("sensor.harness_temperature_a", { state_content: "state" }),
+      entityItem("sensor.harness_humidity", { state_content: ["state"] }),
+      entityItem("input_text.harness_note", { state_content: "state" }),
+      entityItem("sensor.does_not_exist", { state_content: "state" }),
+      entityItem("sensor.harness_power_a", { state_content: ["name"] }),
+    ],
+  });
+  try {
+    await setHarnessValue(page, "input_number", "harness_temperature_a", 0);
+    await setHarnessValue(page, "input_text", "harness_note", longText);
+    const chips = feature.locator(".item.chip");
+    await expect(chips).toHaveCount(4);
+    // The fifth item has an unsupported state_content and stays an indicator.
+    await expect(feature.locator(".item.indicator")).toHaveCount(1);
+
+    // A zero reading is kept, with Home Assistant's unit and precision.
+    await expect(chips.nth(0).locator(".chip-text")).toHaveText(
+      /^0(\.0+)?\s*°C$/,
+    );
+    await expect(chips.nth(1).locator(".chip-text")).toHaveText(/%$/);
+
+    // The long chip is capped at 160px with an ellipsis; the full text stays
+    // in the tooltip and the screen-reader label.
+    const long = chips.nth(2);
+    await expect
+      .poll(async () => (await long.boundingBox())?.width)
+      .toBeLessThanOrEqual(160);
+    expect((await long.boundingBox())?.width).toBe(160);
+    expect(
+      await long
+        .locator(".chip-text")
+        .evaluate((el) => el.scrollWidth > el.clientWidth),
+    ).toBe(true);
+    await expect(long).toHaveAttribute("title", new RegExp(longText));
+    await expect(long.locator(".sr-only")).toContainText(longText);
+    // The icon keeps its full size under the cap.
+    expect((await long.locator("ha-state-icon").boundingBox())?.width).toBe(18);
+
+    // A chip with no entity shows a dash, the not-found icon, and no marker.
+    const missing = chips.nth(3);
+    await expect(missing.locator(".chip-text")).toHaveText("—");
+    await expect(missing.locator(".marker")).toHaveCount(0);
+    await expect(missing.locator("ha-icon")).toBeVisible();
+    await expect(missing).toHaveAttribute(
+      "title",
+      "sensor.does_not_exist, Not found",
+    );
+
+    // A chip updates in place as its state changes.
+    await setHarnessValue(page, "input_number", "harness_temperature_a", 21.5);
+    await expect(chips.nth(0).locator(".chip-text")).toHaveText(/^21\.5/);
+    expect(errors).toEqual([]);
+  } finally {
+    await setHarnessValue(page, "input_number", "harness_temperature_a", 20);
+    await setHarnessValue(page, "input_text", "harness_note", "Short");
+  }
+});
+
 test("item_height resizes the items", async ({ page }) => {
   const feature = await showStatus(page, {
     item_height: 48,

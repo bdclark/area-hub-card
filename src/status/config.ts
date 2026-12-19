@@ -6,6 +6,7 @@ import {
   normalizeColor,
   normalizeIcon,
   normalizeName,
+  normalizeStateContent,
 } from "./entity-fields";
 import type { Problem } from "./problems";
 
@@ -24,6 +25,8 @@ export interface EntityItemConfig {
   color: string | undefined;
   /** Undefined when omitted or invalid; `[]` makes the item plain. */
   activeStates: readonly string[] | undefined;
+  /** True when `state_content: state` makes the item a chip. */
+  chip: boolean;
   problems: Problem[];
 }
 
@@ -71,6 +74,10 @@ function parseEntityItem(
     raw.active_states,
     `${base}.active_states`,
   );
+  const content = normalizeStateContent(
+    raw.state_content,
+    `${base}.state_content`,
+  );
   return {
     kind: "entity",
     index,
@@ -79,7 +86,8 @@ function parseEntityItem(
     name: name.value,
     color: color.value,
     activeStates: active.value,
-    problems: [icon, name, color, active].flatMap((f) =>
+    chip: content.value === "state",
+    problems: [icon, name, color, active, content].flatMap((f) =>
       f.problem ? [f.problem] : [],
     ),
   };

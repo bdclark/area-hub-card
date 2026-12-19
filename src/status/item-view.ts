@@ -21,12 +21,20 @@ import type { Problem } from "./problems";
 
 export const notFoundIcon = "mdi:link-variant-off";
 
+/** Compact chip text for an entity that is unavailable or not found. */
+export const unavailableChipText = "—";
+
 /** Everything the renderer needs for one visible item. */
 export interface ItemView {
   index: number;
   entityId: string;
   appearance: Appearance;
-  /** Whether the `?` marker is shown. */
+  /**
+   * The chip's visible text, or undefined for an indicator. Fixed by
+   * configuration, so a chip stays a chip while its state changes.
+   */
+  chipText: string | undefined;
+  /** Whether the `?` marker is shown. Chips show `—` instead. */
   marker: boolean;
   /** An explicit or not-found icon; undefined means Home Assistant's own. */
   icon: string | undefined;
@@ -77,7 +85,8 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
       index: item.index,
       entityId: item.entityId,
       appearance,
-      marker: true,
+      chipText: item.chip ? unavailableChipText : undefined,
+      marker: !item.chip,
       icon: notFoundIcon,
       iconState: undefined,
       iconEntry: undefined,
@@ -92,11 +101,18 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
       ? item.name.value
       : formatName(hass, state, item.name?.parts);
   const unavailable = appearance === "unavailable";
+  const stateText = formatState(hass, state);
   return {
     index: item.index,
     entityId: item.entityId,
     appearance,
-    marker: unavailable,
+    // The label carries the reason; the visible chip text stays compact.
+    chipText: item.chip
+      ? unavailable
+        ? unavailableChipText
+        : stateText
+      : undefined,
+    marker: unavailable && !item.chip,
     icon: item.icon,
     iconState: item.icon ? undefined : state,
     iconEntry: item.icon ? undefined : hass.entities[item.entityId],
@@ -106,7 +122,7 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
       appearance === "active" || appearance === "plain"
         ? item.color
         : undefined,
-    label: `${name}, ${formatState(hass, state)}`,
+    label: stateText ? `${name}, ${stateText}` : name,
     problems,
   };
 }
@@ -162,6 +178,7 @@ function sameItem(a: ItemView, b: ItemView): boolean {
     a.index === b.index &&
     a.entityId === b.entityId &&
     a.appearance === b.appearance &&
+    a.chipText === b.chipText &&
     a.marker === b.marker &&
     a.icon === b.icon &&
     a.iconState === b.iconState &&

@@ -306,3 +306,103 @@ describe("change comparison", () => {
     ).toBe(false);
   });
 });
+
+describe("chips", () => {
+  const chipItem = (extra = {}) => ({
+    type: "entity",
+    entity: "sensor.a",
+    name: "Temp",
+    state_content: "state",
+    ...extra,
+  });
+
+  it("shows Home Assistant's formatted state, including a zero reading", () => {
+    const hass = makeHass([stateObject("sensor.a", "0")]);
+    hass.formatEntityState.mockImplementation(() => "0.0 °C");
+    const [item] = row([chipItem()], hass).items;
+    expect(item?.chipText).toBe("0.0 °C");
+    expect(item?.label).toBe("Temp, 0.0 °C");
+    expect(item?.marker).toBe(false);
+  });
+
+  it("shows the localized Unknown text as an ordinary state", () => {
+    const hass = makeHass([stateObject("sensor.a", "unknown")]);
+    const [item] = row([chipItem()], hass).items;
+    expect(item?.chipText).toBe("Unknown");
+    expect(item?.appearance).toBe("plain");
+  });
+
+  it("shows a dash for unavailable while the label carries the reason", () => {
+    const hass = makeHass([stateObject("sensor.a", "unavailable")]);
+    const [item] = row([chipItem()], hass).items;
+    expect(item).toMatchObject({
+      chipText: "—",
+      marker: false,
+      appearance: "unavailable",
+      label: "Temp, Unavailable",
+    });
+  });
+
+  it("omits the separator from the label when the state text is empty", () => {
+    const hass = makeHass([stateObject("sensor.a", "")]);
+    const [item] = row([chipItem()], hass).items;
+    expect(item).toMatchObject({ chipText: "", label: "Temp" });
+  });
+
+  it("shows a dash and the not-found icon when the entity has no state", () => {
+    const [item] = row([chipItem()], makeHass()).items;
+    expect(item).toMatchObject({
+      chipText: "—",
+      marker: false,
+      icon: "mdi:link-variant-off",
+      label: "Temp, Not found",
+    });
+  });
+
+  it("keeps the marker for unavailable indicators and gives them no chip text", () => {
+    const hass = makeHass([stateObject("sensor.a", "unavailable")]);
+    const [item] = row([chipItem({ state_content: undefined })], hass).items;
+    expect(item).toMatchObject({ chipText: undefined, marker: true });
+  });
+
+  it("stays a chip when the state text is empty", () => {
+    const hass = makeHass([stateObject("sensor.a", "")]);
+    hass.formatEntityState.mockImplementation(() => "");
+    const [item] = row([chipItem()], hass).items;
+    expect(item?.chipText).toBe("");
+  });
+
+  it("falls back to the raw state when the formatter is missing", () => {
+    const hass = makeHass([stateObject("sensor.a", "21.5")]);
+    const [item] = row([chipItem()], {
+      ...hass,
+      formatEntityState: undefined,
+    }).items;
+    expect(item?.chipText).toBe("21.5");
+  });
+
+  it("is an indicator with a warning for unsupported state_content", () => {
+    const hass = makeHass([stateObject("sensor.a", "5")]);
+    const view = row([chipItem({ state_content: ["name"] })], hass);
+    expect(view.items[0]?.chipText).toBeUndefined();
+    expect(view.problems).toMatchObject([
+      { level: "warning", path: "items[0].state_content" },
+    ]);
+  });
+
+  it("detects a changed reading and a chip turning into an indicator", () => {
+    // Icons compare state objects by reference, so reuse one per value.
+    const states = new Map(
+      ["1", "2"].map((v) => [v, stateObject("sensor.a", v)]),
+    );
+    const at = (value: string) =>
+      row([chipItem()], makeHass([states.get(value)!]));
+    expect(sameRow(at("1"), at("1"))).toBe(true);
+    expect(sameRow(at("1"), at("2"))).toBe(false);
+    const indicator = row(
+      [chipItem({ state_content: undefined })],
+      makeHass([states.get("1")!]),
+    );
+    expect(sameRow(at("1"), indicator)).toBe(false);
+  });
+});

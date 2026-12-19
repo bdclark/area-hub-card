@@ -103,3 +103,25 @@ export function normalizeActiveStates(
   }
   return { value: states };
 }
+
+/**
+ * `state_content`: the Tile card's key, a string or a list. Only `state` is
+ * supported, so a chip is `state` or `[state]`. Everything else, including
+ * `[]`, other Home Assistant values, and non-strings, warns and leaves the item
+ * an indicator; the saved value is never modified.
+ */
+export function normalizeStateContent(
+  raw: unknown,
+  path: string,
+): Field<"state"> {
+  if (raw === undefined || raw === null) return omitted();
+  // Unlike `state`, a blank `state_content: ""` is not treated as omitted, and
+  // a duplicate such as [state, state] is not collapsed: both warn and stay
+  // indicators, because only `state` or [state] is supported.
+  const list = Array.isArray(raw) ? raw : [raw];
+  if (list.length === 1 && list[0] === "state") return { value: "state" };
+  return warn(
+    path,
+    'only "state" is supported; the item is shown as an indicator',
+  );
+}

@@ -299,3 +299,46 @@ it("preserves dormant fields without warnings", () => {
   const item = entityItem({ text: "{{ x }}", active: true, mystery: 1 });
   expect(item.problems).toEqual([]);
 });
+
+describe("state_content normalization", () => {
+  it("makes a chip from state or a one-item list of state", () => {
+    for (const state_content of ["state", ["state"]]) {
+      const item = entityItem({ state_content });
+      expect(item.chip).toBe(true);
+      expect(item.problems).toEqual([]);
+    }
+  });
+  it("renders an indicator, without a warning, when omitted or null", () => {
+    for (const extra of [{}, { state_content: null }]) {
+      const item = entityItem(extra);
+      expect(item.chip).toBe(false);
+      expect(item.problems).toEqual([]);
+    }
+  });
+  it("warns and stays an indicator for an empty list, other values, and non-strings", () => {
+    for (const state_content of [
+      [],
+      "name",
+      "last_changed",
+      ["state", "name"],
+      ["state", "state"],
+      [1],
+      5,
+      true,
+      { a: 1 },
+      "",
+    ]) {
+      const item = entityItem({ state_content });
+      expect(item.chip).toBe(false);
+      expect(item.problems).toMatchObject([
+        { level: "warning", path: "items[0].state_content" },
+      ]);
+    }
+  });
+  it("does not modify the saved value", () => {
+    const raw = { type: "entity", entity: "sensor.a", state_content: ["name"] };
+    const snapshot = structuredClone(raw);
+    parseStatusConfig({ type, items: [raw] });
+    expect(raw).toEqual(snapshot);
+  });
+});

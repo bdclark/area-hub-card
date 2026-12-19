@@ -89,11 +89,29 @@ export class AreaHubStatus extends LitElement {
       font-family: var(--ha-font-family-body);
       font-weight: var(--ha-font-weight-normal, 400);
       font-size: var(--area-hub-status-font-size, var(--ha-font-size-s, 12px));
+    }
+    .chip-text {
+      /* The item's color is the icon color; text has its own. */
       color: var(--area-hub-status-text-color, var(--primary-text-color));
+      /* The chip's own max-width caps icon, padding, and text together; the
+         text gives way first, so the icon is never clipped. */
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .item.unavailable .chip-text {
+      /* The unavailable dash is neutral, like the icon, not primary text. */
+      color: inherit;
+    }
+    .chip-text:empty {
+      /* Empty state text must not leave the flex gap behind. */
+      display: none;
     }
     ha-icon,
     ha-state-icon {
       display: flex;
+      flex: none;
     }
     .marker {
       position: absolute;
@@ -211,8 +229,9 @@ export class AreaHubStatus extends LitElement {
         ? `--area-hub-status-active-color: ${item.color}`
         : `--area-hub-status-plain-color: ${item.color}`
       : nothing;
+    const chip = item.chipText !== undefined;
     return html`<div
-      class="item indicator ${item.appearance}"
+      class="item ${chip ? "chip" : "indicator"} ${item.appearance}"
       role="listitem"
       title=${item.label}
       style=${style}
@@ -229,6 +248,13 @@ export class AreaHubStatus extends LitElement {
       ${
         item.marker
           ? html`<span class="marker" aria-hidden="true">?</span>`
+          : nothing
+      }
+      ${
+        chip
+          ? html`<span class="chip-text" aria-hidden="true"
+              >${item.chipText}</span
+            >`
           : nothing
       }
       <span class="sr-only">${item.label}</span>
