@@ -85,6 +85,7 @@ export function resolveTemplateItem(
       appearance === "active" || appearance === "plain"
         ? color.value
         : undefined,
+    name: displayName,
     label,
     tap: tap.dispatch,
     problems,

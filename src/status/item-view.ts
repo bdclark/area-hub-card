@@ -1,6 +1,7 @@
 import {
   type Alignment,
   type EntityItemConfig,
+  type ItemConfig,
   type StatusConfig,
 } from "./config";
 import {
@@ -55,6 +56,11 @@ export interface ItemView {
    * element so an item-local override wins.
    */
   styleVars: ReadonlyMap<string, string>;
+  /**
+   * The resolved item name without the state or rule suffix. The label is
+   * built from it, so a change here always changes the label too.
+   */
+  name: string;
   label: string;
   /** What a tap fires; undefined makes the item passive. */
   tap: TapDispatch | undefined;
@@ -125,6 +131,7 @@ function buildEntityView(
       iconState: undefined,
       iconEntry: undefined,
       color: undefined,
+      name,
       label: `${name}, Not found`,
       tap: tap.dispatch,
       problems,
@@ -157,6 +164,7 @@ function buildEntityView(
       appearance === "active" || appearance === "plain"
         ? item.color
         : undefined,
+    name,
     label: stateText ? `${name}, ${stateText}` : name,
     tap: tap.dispatch,
     problems,
@@ -178,6 +186,72 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): Resolved {
     visible: isItemVisible(item, confirmedInactive, (id) =>
       entityStateOf(hass, id),
     ),
+  };
+}
+
+/** One configured item resolved against `hass`, whether or not it renders. */
+export interface ItemEntry {
+  index: number;
+  /** Undefined when nothing can be drawn: rejected, engine missing, or no `hass`. */
+  view: ItemView | undefined;
+  visible: boolean;
+  /** Everything known about the item, including problems of a hidden one. */
+  problems: Problem[];
+}
+
+/**
+ * Resolve one item. The row and the editor's list share this, so the list
+ * previews exactly what the dashboard draws, including items it hides.
+ */
+export function resolveItemEntry(
+  item: ItemConfig,
+  hass: StatusHass | undefined,
+  rawHass: unknown,
+  engineReady: boolean,
+): ItemEntry {
+  if (item.kind === "template" && hass && !engineReady)
+    return {
+      index: item.index,
+      view: undefined,
+      visible: false,
+      problems: [
+        ...item.problems,
+        {
+          level: "diagnostic",
+          path: `items[${item.index}]`,
+          message: "Template engine unavailable",
+        },
+      ],
+    };
+  const built =
+    hass && item.kind === "entity"
+      ? entityItemView(item, hass)
+      : hass && item.kind === "template"
+        ? resolveTemplateItem(item, hass, rawHass)
+        : undefined;
+  if (!built || item.kind === "rejected")
+    return {
+      index: item.index,
+      view: undefined,
+      visible: false,
+      problems: item.problems,
+    };
+  const styles = resolveItemStyles(
+    item.styleVars,
+    item.index,
+    rawHass,
+    item.entityId,
+  );
+  const view: ItemView = {
+    ...built.view,
+    styleVars: styles.values,
+    problems: [...built.view.problems, ...styles.problems],
+  };
+  return {
+    index: item.index,
+    view,
+    visible: built.visible,
+    problems: view.problems,
   };
 }
 
@@ -203,40 +277,10 @@ export function resolveRow(
   // remove it, at any time.
   const engineReady = isTemplateEngineReady();
   for (const item of config.items) {
-    if (item.kind === "template" && hass && !engineReady) {
-      problems.push(...item.problems, {
-        level: "diagnostic",
-        path: `items[${item.index}]`,
-        message: "Template engine unavailable",
-      });
-      continue;
-    }
-    const built =
-      hass && item.kind === "entity"
-        ? entityItemView(item, hass)
-        : hass && item.kind === "template"
-          ? resolveTemplateItem(item, hass, rawHass)
-          : undefined;
-    let resolved: { view: ItemView; visible: boolean } | undefined;
-    if (built && item.kind !== "rejected") {
-      const styles = resolveItemStyles(
-        item.styleVars,
-        item.index,
-        rawHass,
-        item.entityId,
-      );
-      resolved = {
-        visible: built.visible,
-        view: {
-          ...built.view,
-          styleVars: styles.values,
-          problems: [...built.view.problems, ...styles.problems],
-        },
-      };
-    }
+    const entry = resolveItemEntry(item, hass, rawHass, engineReady);
     // A hidden item still contributes its problems, so the editor can report them.
-    if (resolved?.visible) items.push(resolved.view);
-    problems.push(...(resolved?.view.problems ?? item.problems));
+    if (entry.visible && entry.view) items.push(entry.view);
+    problems.push(...entry.problems);
   }
   const areaName =
     hass && context.area_id ? areaNameOf(hass, context.area_id) : undefined;

@@ -170,9 +170,9 @@ Area Hub Card renders each feature in its own slot, inside Home Assistant's
 feature container, with the context `{ area_id, exclude_entities }`. The status
 feature uses that context as follows:
 
-- **`area_id`** names the row's accessibility list (“<area name> status,” SF-10)
-  and lets the editor prioritize the area's entities in pickers. First-release
-  items need no area otherwise.
+- **`area_id`** names the row's accessibility list (“<area name> status,” SF-10).
+  First-release items need no area otherwise. The editor does not use it to
+  prioritize entities in pickers (see SF-13).
 - **`exclude_entities`** is ignored. Items name their entities explicitly, so an
   item whose entity the card excludes from its own area scans still shows it.
   Document this difference from the card.
@@ -300,8 +300,8 @@ do not sort active items ahead of inactive ones.
 ### SF-03 — Entity items
 
 An entity item has one required `entity` ID. Users may choose any entity,
-including entities outside the host area. The editor's entity picker prioritizes
-entities in the host area when one is available.
+including entities outside the host area. The editor shows Home Assistant's
+normal entity picker (SF-13).
 
 Two cases are kept apart:
 
@@ -1505,38 +1505,43 @@ first because it means the item renders nothing. An item with the reserved
 `area` type shows its diagnostic and no Type selector, so its configuration is
 preserved untouched. Show only fields relevant to the type and current values:
 
-| Control            | Entity item                                                                                          | Template item                                    |
-| ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Entity             | Required picker                                                                                      | Optional picker (exposed as `entity`, SF-05)     |
-| Show state as text | Toggle; on writes `state_content: state`, off removes it                                             | —                                                |
-| Text               | —                                                                                                    | Template field; empty means indicator            |
-| Active states      | Picker, with the SF-04 default shown                                                                 | —                                                |
-| Active             | —                                                                                                    | Template field                                   |
-| Icon               | Icon picker                                                                                          | Template field                                   |
-| Name               | `entity_name` selector: name parts or custom text                                                    | Template field                                   |
-| Color              | Color picker, labeled per SF-07                                                                      | Template field                                   |
-| Hide when inactive | Toggle, shown for rule items only                                                                    | Toggle, shown when `active` is set and not blank |
-| Tap action         | Action selector, default More-info shown                                                             | Action selector, default per `entity`            |
-| YAML settings      | Visibility summary, and warnings for `style_vars` and parts of `tap_action` the selector cannot show | Same                                             |
+| Control            | Entity item                                              | Template item                                    |
+| ------------------ | -------------------------------------------------------- | ------------------------------------------------ |
+| Entity             | Required picker                                          | Optional picker (exposed as `entity`, SF-05)     |
+| Show state as text | Toggle; on writes `state_content: state`, off removes it | —                                                |
+| Text               | —                                                        | Template field; empty means indicator            |
+| Active states      | Picker, with the SF-04 default shown                     | —                                                |
+| Active             | —                                                        | Template field                                   |
+| Icon               | Icon picker                                              | Template field                                   |
+| Name               | `entity_name` selector: name parts or custom text        | Template field                                   |
+| Color              | Color picker, labeled per SF-07                          | Template field                                   |
+| Hide when inactive | Toggle, shown for rule items only                        | Toggle, shown when `active` is set and not blank |
+| Tap action         | Action selector, default More-info shown                 | Action selector, default per `entity`            |
+| YAML settings      | Visibility summary, and warnings for `style_vars`        | Same                                             |
 
 Show automatic values as placeholders, such as “Automatic” for the icon and the
-resolved entity name for the name. Never save a placeholder. Active states
+resolved entity name for the name. Where a selector has no placeholder option
+(`state`, `entity_name`, and the color picker), show the automatic value as
+helper text instead. Never save a placeholder or helper text. Active states
 shows one of three placeholders: the domain default, such as “on (default for
 on/off entities)”; “None (no active styling)” for other domains; or “None: plain
 item (set in YAML)” when the YAML holds `active_states: []`.
 
-Show each field's warning under that field. Warnings for fields without a
+Show each field's warning under that field, including every `tap_action`
+warning: the action selector shows an empty value for a deferred, unknown, or
+malformed action, and the saved value is preserved. Warnings for fields without a
 control go in the YAML settings section, path-prefixed (see the problem levels under Consistent
 terminology). Warnings are plain text next to what they describe,
 without `role="alert"`: template previews update live, and an alert role would
 announce again on every state change. The card editor's existing alerts are
 unchanged.
 
-**Entity picker:** prioritize entities in the host's area using the editor's
-`context.area_id`. Area Hub Card's editor passes `{ area_id, exclude_entities }`
-as context when it opens a feature, and Home Assistant's element editor sets
-`context` on the feature's editor in both supported versions. If `context` is
-missing, as in another host, show the normal picker.
+**Entity picker:** use the `entity` selector with no options. It cannot
+prioritize the host's area: the selector has no option for it, and the picker's
+related-entities ordering comes from an internal Home Assistant context that a
+custom element cannot supply. The editor therefore accepts the host's `context`
+but does not use it for pickers. Do not restrict the picker with
+`include_entities`, which would hide entities outside the area.
 
 **Active states:** use Home Assistant's `state` selector with
 `multiple: true` and `entity_id` set to the item's entity. Both supported

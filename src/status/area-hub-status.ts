@@ -2,9 +2,14 @@ import { css, html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { applyStyleVars } from "../style-vars";
+import "./area-hub-status-editor";
 import { parseStatusConfig, type StatusConfig } from "./config";
 import { type ItemView, resolveRow, type RowView, sameRow } from "./item-view";
-import { getStubConfig, registerStatusFeature } from "./registration";
+import {
+  editorTag,
+  getStubConfig,
+  registerStatusFeature,
+} from "./registration";
 import { isRecord } from "../is-record";
 import type { TapDispatch } from "./tap-action";
 
@@ -162,6 +167,14 @@ export class AreaHubStatus extends LitElement {
   `;
 
   static getStubConfig = getStubConfig;
+
+  /**
+   * Home Assistant asks the feature class for its editor, as it does for
+   * custom cards; without this it falls back to its YAML-only message.
+   */
+  static getConfigElement(): HTMLElement {
+    return document.createElement(editorTag);
+  }
 
   private config: StatusConfig | undefined;
   private row: RowView | undefined;

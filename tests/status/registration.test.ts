@@ -58,9 +58,17 @@ describe("registration", () => {
     expect(() => element.setConfig(stub)).not.toThrow();
   });
 
+  it("supplies its visual editor through the feature class", async () => {
+    const { AreaHubStatus } = await import("../../src/status/area-hub-status");
+    const editor = AreaHubStatus.getConfigElement();
+    expect(editor.localName).toBe("area-hub-status-editor");
+    expect(customElements.get("area-hub-status-editor")).toBeDefined();
+  });
+
   it("is registered with the card bundle entry", async () => {
     await import("../../src/area-hub-card");
     expect(customElements.get("area-hub-status")).toBeDefined();
+    expect(customElements.get("area-hub-status-editor")).toBeDefined();
     expect(
       window.customCardFeatures?.some((f) => f.type === "area-hub-status"),
     ).toBe(true);

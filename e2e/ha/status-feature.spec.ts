@@ -281,12 +281,11 @@ test("is offered by the card-features picker and registered after the bundle loa
   await expect(features.locator(".feature")).toHaveCount(4);
   const added = features.getByRole("button", { name: "Edit feature" }).last();
   await added.click();
-  // Without an editor element Home Assistant falls back to YAML, which is
-  // what the feature offers until it has a visual editor.
+  // A new feature starts with no items and the visual editor's empty prompt.
   const sub = page.locator("hui-sub-element-editor");
-  await expect(sub.locator("ha-yaml-editor")).toBeVisible();
-  await expect(sub).toContainText("Visual editor not supported");
-  await expect(sub).toContainText("custom:area-hub-status");
+  const statusEditor = sub.locator("area-hub-status-editor");
+  await expect(statusEditor).toContainText("Add an item to get started");
+  await expect(sub).not.toContainText("Visual editor not supported");
   expect(errors).toEqual([]);
 });
 

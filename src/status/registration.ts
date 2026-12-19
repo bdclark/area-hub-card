@@ -4,6 +4,9 @@ import { statusFeatureType } from "./config";
 /** The element tag Home Assistant derives from `custom:area-hub-status`. */
 export const statusFeatureTag = statusFeatureType.slice("custom:".length);
 
+/** The visual editor, returned by the feature class's `getConfigElement`. */
+export const editorTag = `${statusFeatureTag}-editor`;
+
 declare global {
   interface Window {
     customCardFeatures?: {
@@ -44,8 +47,7 @@ export function registerStatusFeature(element: CustomElementConstructor): void {
     features.push({
       type: statusFeatureTag,
       name: "Area Hub Status",
-      // Home Assistant 2026.5.0 falls back to a YAML editor when no editor
-      // element exists, so this is safe before the visual editor arrives.
+      // The feature class supplies its editor through `getConfigElement`.
       configurable: true,
       isSupported,
     });
