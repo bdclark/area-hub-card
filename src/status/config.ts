@@ -1,6 +1,7 @@
-import { isRecord } from "../config";
+import { isRecord } from "../is-record";
 import { isValidEntityId } from "../entity-id";
 import { effectiveActiveStates } from "./appearance";
+import { parseCommonFields } from "./common-fields";
 import type { Condition } from "./conditions";
 import {
   type ItemName,
@@ -11,12 +12,11 @@ import {
   normalizeStateContent,
 } from "./entity-fields";
 import type { Problem } from "./problems";
-import { type TapConfig, parseTapAction } from "./tap-action";
+import { type TapConfig } from "./tap-action";
 import {
   type TemplateItemConfig,
   parseTemplateItem,
 } from "./template-item-config";
-import { parseHideWhenInactive, parseVisibility } from "./visibility-config";
 
 export const statusFeatureType = "custom:area-hub-status";
 
@@ -91,24 +91,11 @@ function parseEntityItem(
     raw.state_content,
     `${base}.state_content`,
   );
-  const tap = parseTapAction(raw.tap_action, `${base}.tap_action`);
-  const hide = parseHideWhenInactive(
-    raw.hide_when_inactive,
-    `${base}.hide_when_inactive`,
-  );
-  const isRuleItem = effectiveActiveStates(entity, active.value) !== undefined;
-  const hideProblems: Problem[] = [];
-  if (hide.problem) hideProblems.push(hide.problem);
-  else if (hide.value && !isRuleItem)
-    hideProblems.push({
-      level: "warning",
-      path: `${base}.hide_when_inactive`,
-      message: "is ignored because the item has no active rule",
-    });
-  const visibility = parseVisibility(
-    raw.visibility,
+  const common = parseCommonFields(
+    raw,
+    base,
     entity,
-    `${base}.visibility`,
+    effectiveActiveStates(entity, active.value) !== undefined,
   );
   return {
     kind: "entity",
@@ -119,16 +106,16 @@ function parseEntityItem(
     color: color.value,
     activeStates: active.value,
     chip: content.value === "state",
-    hideWhenInactive: hide.value && isRuleItem,
-    visibility: visibility.conditions,
-    tap: tap.tap,
+    hideWhenInactive: common.hideWhenInactive,
+    visibility: common.visibility,
+    tap: common.tap,
     problems: [
       ...[icon, name, color, active, content].flatMap((f) =>
         f.problem ? [f.problem] : [],
       ),
-      ...tap.problems,
-      ...hideProblems,
-      ...visibility.problems,
+      ...common.tapProblems,
+      ...common.hideProblems,
+      ...common.visibilityProblems,
     ],
   };
 }

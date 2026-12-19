@@ -1,5 +1,5 @@
 import { type ActionProblem, checkAction } from "../action-config";
-import { isRecord } from "../config";
+import { isRecord } from "../is-record";
 import { type StatusHass, entityStateOf } from "./hass";
 import type { Problem } from "./problems";
 

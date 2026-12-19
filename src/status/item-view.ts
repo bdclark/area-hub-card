@@ -21,7 +21,7 @@ import { notFoundIcon, unavailableChipText } from "./identity";
 import type { Problem } from "./problems";
 import { isTemplateEngineReady } from "../template-render";
 import { resolveTemplateItem } from "./template-item-view";
-import { conditionsMet } from "./conditions";
+import { isItemVisible } from "./common-fields";
 import { type TapDispatch, resolveTap, sameDispatch } from "./tap-action";
 
 /** Everything the renderer needs for one visible item. */
@@ -153,14 +153,13 @@ function buildEntityView(item: EntityItemConfig, hass: StatusHass): ItemView {
 function entityItemView(item: EntityItemConfig, hass: StatusHass): Resolved {
   const view = buildEntityView(item, hass);
   const state = entityStateOf(hass, item.entityId);
-  const hiddenInactive =
-    item.hideWhenInactive &&
-    view.appearance === "inactive" &&
-    state?.state !== "unknown";
-  const lookup = (id: string) => entityStateOf(hass, id);
+  const confirmedInactive =
+    view.appearance === "inactive" && state?.state !== "unknown";
   return {
     view,
-    visible: !hiddenInactive && conditionsMet(item.visibility, lookup),
+    visible: isItemVisible(item, confirmedInactive, (id) =>
+      entityStateOf(hass, id),
+    ),
   };
 }
 

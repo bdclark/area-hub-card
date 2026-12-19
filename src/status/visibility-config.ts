@@ -1,4 +1,4 @@
-import { isRecord } from "../config";
+import { isRecord } from "../is-record";
 import { isValidEntityId } from "../entity-id";
 import { type Condition, classifyBound } from "./conditions";
 import type { Problem } from "./problems";

@@ -1,4 +1,5 @@
 import { isValidEntityId } from "./entity-id";
+import { isRecord } from "./is-record";
 
 export type ActionProblemKind = "deferred" | "unknown" | "malformed";
 
@@ -21,10 +22,6 @@ const requiredPath: Readonly<Record<string, string>> = {
   url: "url_path",
   "perform-action": "perform_action",
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function malformed(path: string, message: string): ActionProblem {
   return { path, kind: "malformed", message };

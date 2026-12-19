@@ -1,11 +1,11 @@
-import { isRecord } from "../config";
+import { isRecord } from "../is-record";
 import { isValidEntityId } from "../entity-id";
 import { hasTemplateSyntax, interpretTemplateResult } from "../template-syntax";
 import { normalizeColor, normalizeIcon } from "./entity-fields";
 import type { Problem } from "./problems";
-import { type TapConfig, parseTapAction } from "./tap-action";
+import { parseCommonFields } from "./common-fields";
+import type { TapConfig } from "./tap-action";
 import type { Condition } from "./conditions";
-import { parseHideWhenInactive, parseVisibility } from "./visibility-config";
 
 /**
  * One templatable field after parsing. Literals are already validated, and a
@@ -185,25 +185,7 @@ export function parseTemplateItem(
   );
   const active = parseActive(raw.active, `${base}.active`, problems);
 
-  const tap = parseTapAction(raw.tap_action, `${base}.tap_action`);
-  const hide = parseHideWhenInactive(
-    raw.hide_when_inactive,
-    `${base}.hide_when_inactive`,
-  );
-  const isRuleItem = active.kind !== "none";
-  if (hide.problem) problems.push(hide.problem);
-  else if (hide.value && !isRuleItem)
-    problems.push(
-      warning(
-        `${base}.hide_when_inactive`,
-        "is ignored because the item has no active rule",
-      ),
-    );
-  const visibility = parseVisibility(
-    raw.visibility,
-    entityId,
-    `${base}.visibility`,
-  );
+  const common = parseCommonFields(raw, base, entityId, active.kind !== "none");
   return {
     kind: "template",
     index,
@@ -214,9 +196,14 @@ export function parseTemplateItem(
     text,
     chip: text.kind !== "omitted",
     active,
-    hideWhenInactive: hide.value && isRuleItem,
-    visibility: visibility.conditions,
-    tap: tap.tap,
-    problems: [...problems, ...tap.problems, ...visibility.problems],
+    hideWhenInactive: common.hideWhenInactive,
+    visibility: common.visibility,
+    tap: common.tap,
+    problems: [
+      ...problems,
+      ...common.hideProblems,
+      ...common.tapProblems,
+      ...common.visibilityProblems,
+    ],
   };
 }

@@ -1,4 +1,4 @@
-import { conditionsMet } from "./conditions";
+import { isItemVisible } from "./common-fields";
 import { type StatusHass, entityStateOf, formatName } from "./hass";
 import {
   defaultTemplateIcon,
@@ -92,12 +92,11 @@ export function resolveTemplateItem(
 
   // Like entity items, only a confirmed inactive item hides: an unusable
   // `active` value keeps the item visible beside its warning.
-  const hiddenInactive =
-    item.hideWhenInactive && rule?.valid === true && !rule.active;
+  const confirmedInactive = rule?.valid === true && !rule.active;
   return {
     view,
-    visible:
-      !hiddenInactive &&
-      conditionsMet(item.visibility, (id) => entityStateOf(hass, id)),
+    visible: isItemVisible(item, confirmedInactive, (id) =>
+      entityStateOf(hass, id),
+    ),
   };
 }

@@ -1,4 +1,4 @@
-import { isRecord } from "../config";
+import { isRecord } from "../is-record";
 import { hasTemplateSyntax } from "../template-syntax";
 import { resolveThemeColor } from "../theme-color";
 import type { NamePart } from "./hass";

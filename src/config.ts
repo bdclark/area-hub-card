@@ -1,4 +1,5 @@
 import { checkAction } from "./action-config";
+import { isRecord } from "./is-record";
 import { themeColorNames } from "./theme-color";
 
 export type FeaturePosition = "bottom" | "inline";
@@ -32,9 +33,7 @@ export interface AreaHubConfig {
   [key: string]: unknown;
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export { isRecord };
 
 export const configFields = [
   "area",

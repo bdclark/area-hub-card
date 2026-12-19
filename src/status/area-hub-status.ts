@@ -3,7 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { parseStatusConfig, type StatusConfig } from "./config";
 import { type ItemView, resolveRow, type RowView, sameRow } from "./item-view";
 import { getStubConfig, registerStatusFeature } from "./registration";
-import { isRecord } from "../config";
+import { isRecord } from "../is-record";
 import type { TapDispatch } from "./tap-action";
 
 /**
