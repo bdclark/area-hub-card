@@ -1,16 +1,26 @@
 # Area Hub Status Feature: First-Release Requirements
 
-**Status:** Agreed first-release contract, revised 2026-12-18. This replaces the
-multi-entity status/count/value contract consolidated on 2026-12-16 (kept for
-reference in `status-feature-requirements.old.md`). It describes a future card
-feature; it does not describe shipped functionality or expand the Area Hub Card
-baseline. Items marked **Open** need a product decision before implementation of
-the affected behavior; the decision register lists them.
+**Status:** Agreed first-release contract, revised 2026-12-19. It describes a
+future card feature; it does not describe shipped functionality or expand the
+Area Hub Card baseline. Earlier drafts are superseded; nothing in them needs to
+be supported or migrated. Items marked **Open** need a product decision before
+implementation of the affected behavior; the decision register lists them.
 
 **How to read this document:** Requirements numbered `SF-*` define the first
 release. The acceptance scenarios check them together in Home Assistant. The
 decision register records settled and open choices; the implementation checks
 and definition of done identify remaining implementation and release work.
+
+**Home Assistant versions:** this document names versions by Home Assistant
+release. The frontend source cited for each is:
+
+| Release   | Role                                  | Frontend     |
+| --------- | ------------------------------------- | ------------ |
+| 2026.5.0  | Minimum supported version (baseline)  | `20260429.3` |
+| 2026.12.2 | Current stable release in the harness | `20261125.5` |
+
+When the harness moves to a newer current release, re-check the frontend files
+cited under References against it and update this table.
 
 ## Purpose and relationship to the card
 
@@ -52,43 +62,43 @@ Direction:
 - Normal appearance needs no styling overrides. Item height is in the editor;
   feature/item YAML style maps with templates remain available.
 
-### Why the previous contract was replaced
+### Why items are single-entity
 
-The 2026-12-16 contract let one item summarize several entities or an area
-device class. Most of its complexity followed from that: partial-availability
-results (`2+`, `—`, `+`/`?` markers), group identity defaults, group inspection
-targets, per-domain active-state requirements, and staged editor transitions
-between source variants. Single-entity items remove those cases, templates
-cover deliberate aggregation, and the host card's secondary text (AH-04) and
-alert badge (AH-14) continue to cover area-class readings and alerts.
+Letting one item summarize several entities or an area device class brings most
+of the complexity a status row could have: partial-availability results, group
+identity defaults, group inspection targets, per-domain active-state lists, and
+editor transitions between source variants. Single-entity items avoid those
+cases. Template items cover deliberate aggregation, and the host card's
+secondary text (AH-04) and alert badge (AH-14) continue to cover area-class
+readings and alerts. Do not add multi-entity entity items (Deferred scope).
 
 ## Consistent terminology
 
-| Term                       | Meaning in this document                                                                                                                                                   |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Host card**              | The Home Assistant card containing the feature, initially Area Hub Card.                                                                                                   |
-| **Status feature**         | One configured instance of this custom card feature.                                                                                                                       |
-| **Feature slot**           | The space assigned by the host to one feature instance, regardless of its item count.                                                                                      |
-| **Item**                   | One configured unit inside the status feature.                                                                                                                             |
-| **Item type**              | Where an item's data comes from: `entity` or `template`. `area` is reserved.                                                                                               |
-| **Indicator**              | A circular, icon-only presentation. Use “indicator,” not “badge,” “bubble,” or “activity,” for this shape.                                                                 |
-| **Chip**                   | An elongated, fully rounded presentation containing an icon and text. Use “chip” consistently rather than “pill.”                                                          |
-| **Item icon**              | The glyph inside an indicator or chip. It is distinct from the host's card icon.                                                                                           |
-| **Item text**              | The visible text inside a chip: an entity's formatted state or a rendered template.                                                                                        |
-| **Item name**              | A human-readable description used in the accessible label and tooltip. It is not visible text.                                                                             |
-| **Active rule**            | The rule deciding whether an item is styled active or inactive: `active_states` for entities, `active` for templates.                                                      |
-| **Rule item**              | An item with an active rule. It is styled active or inactive.                                                                                                              |
-| **Plain item**             | An item without an active rule. It is never tinted; its icon may take a configured color.                                                                                  |
-| **Active / inactive**      | A rule item whose rule matches or does not: the entity's known state against `active_states`, or a template's `active` result. `unknown` counts as inactive unless listed. |
-| **Unavailable appearance** | An entity that is `unavailable` or not found: neither active nor inactive, shown neutral with the marker (SF-06).                                                          |
-| **Confirmed inactive**     | Inactive with a state other than `unknown`. The only case `hide_when_inactive` hides.                                                                                      |
-| **Marker**                 | The small `?` on an indicator, or `—` as chip text, for the unavailable appearance. Distinct from diagnostics.                                                             |
-| **Neutral**                | The theme's inactive icon color on the neutral background: how inactive, plain, and unavailable items look.                                                                |
-| **On/off domain**          | One of the domains that default to `active_states: ["on"]` (SF-04).                                                                                                        |
-| **Dormant field**          | A field belonging to the other item type: preserved through round trips and ignored.                                                                                       |
-| **Visibility**             | Whether an item is rendered, decided by `hide_when_inactive` and `visibility` conditions.                                                                                  |
-| **Interactive item**       | An item with an enabled tap action (SF-11). All other items are **passive**.                                                                                               |
-| **Alert badge**            | Reserved for the host's badge attached to its card icon under AH-14. This feature contains no alert badges.                                                                |
+| Term                       | Meaning in this document                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Host card**              | The Home Assistant card containing the feature, initially Area Hub Card.                                                                                                           |
+| **Status feature**         | One configured instance of this custom card feature.                                                                                                                               |
+| **Feature slot**           | The space assigned by the host to one feature instance, regardless of its item count.                                                                                              |
+| **Item**                   | One configured unit inside the status feature.                                                                                                                                     |
+| **Item type**              | Where an item's data comes from: `entity` or `template`. `area` is reserved.                                                                                                       |
+| **Indicator**              | A circular, icon-only presentation. Use “indicator,” not “badge,” “bubble,” or “activity,” for this shape.                                                                         |
+| **Chip**                   | An elongated, fully rounded presentation containing an icon and text. Use “chip” consistently rather than “pill.”                                                                  |
+| **Item icon**              | The glyph inside an indicator or chip. It is distinct from the host's card icon.                                                                                                   |
+| **Item text**              | The visible text inside a chip: an entity's formatted state or a rendered template.                                                                                                |
+| **Item name**              | A human-readable description used in the accessible label and tooltip. It is not visible text.                                                                                     |
+| **Active rule**            | The rule deciding whether an item is styled active or inactive: `active_states` for entities, `active` for templates.                                                              |
+| **Rule item**              | An item with an active rule. It is styled active or inactive.                                                                                                                      |
+| **Plain item**             | An item without an active rule, including an entity item with `active_states: []`. It is never tinted; its icon may take a configured color.                                       |
+| **Active / inactive**      | A rule item whose rule matches or does not: the entity's known state against `active_states`, or a template's `active` result. `unknown` counts as inactive unless listed.         |
+| **Unavailable appearance** | An entity that is `unavailable` or not found: neither active nor inactive, shown neutral with the marker (SF-06).                                                                  |
+| **Confirmed inactive**     | An entity rule item that is inactive with a state other than `unknown`, or a template rule item whose `active` value is a valid `false`. The only case `hide_when_inactive` hides. |
+| **Marker**                 | The small `?` on an indicator, or `—` as chip text, for the unavailable appearance. Distinct from diagnostics.                                                                     |
+| **Neutral**                | The theme's inactive icon color on the neutral background: how inactive, unavailable, and uncolored plain items look.                                                              |
+| **On/off domain**          | One of the eight domains, listed in SF-04, that default to `active_states: ["on"]`.                                                                                                |
+| **Dormant field**          | A field belonging to the other item type: preserved through round trips and ignored.                                                                                               |
+| **Visibility**             | Whether an item is rendered, decided by `hide_when_inactive` and `visibility` conditions.                                                                                          |
+| **Interactive item**       | An item with an enabled tap action (SF-11). All other items are **passive**.                                                                                                       |
+| **Alert badge**            | Reserved for the host's badge attached to its card icon under AH-14. This feature contains no alert badges.                                                                        |
 
 Problems are reported at four levels, from most to least severe. Use these
 names consistently:
@@ -97,11 +107,27 @@ names consistently:
 | ------------------- | --------------------------------------------------------------------------------------------------------- |
 | **Feature error**   | `setConfig` throws and the host shows its feature error box. Only for a malformed feature object (SF-01). |
 | **Item diagnostic** | The item renders nothing, and the editor shows why. Siblings keep working.                                |
-| **Field warning**   | That field uses its fallback and the item still renders; the editor shows the warning under the field.    |
+| **Field warning**   | That field uses its fallback and the item still renders; the editor shows the warning (SF-13).            |
 | **Hint**            | Advice only, such as the naming hint in SF-10. Nothing is wrong.                                          |
 
 None of these change saved YAML, and none is shown on the dashboard itself
 except a feature error, which the host displays.
+
+The shared validation modules report problems as data shaped like
+`{ level, path, message }`, where `level` is `diagnostic`, `warning`, or `hint`
+and `path` is relative to the feature object. One formatter turns them into
+text in the card editor's existing format: the path, a colon, the problem, and
+optionally a remedy after a semicolon. For example:
+
+- `items[2].tap_action.navigation_path: is required`
+- `items[1].visibility[0].conditions[1]: unsupported condition "screen"; it is ignored`
+- `items[0].style_vars["--area-hub-status-gap"]: not allowed at item scope`
+
+Exact wording is fixed only for the strings this document quotes: “Template
+engine unavailable,” “Entity not found,” “Target not found,” “Invalid entity
+ID,” and the naming hint in SF-10. Tests check the level and path of every
+problem, and the text of those strings. SF-13 says where the editor shows each
+kind.
 
 “Control” is reserved for functionality that changes something. An item that
 opens More-info or navigates remains an indicator or chip with a tap action;
@@ -117,7 +143,26 @@ list and works through the normal feature mechanism, without a special rendering
 path in Area Hub Card. It must not depend on `custom-card-features` being
 installed.
 
-Re-evaluate results when configuration or relevant states change.
+#### Updates
+
+Do not track which parts of Home Assistant's state an item depends on. Items can
+depend on their entity, a tap target, condition entities and bounds, the entity,
+device, area, and floor registries, the area name, the locale, and, through
+templates, anything else. Instead:
+
+1. Recompute every item whenever `hass`, the configuration, or the context
+   changes. Area Hub Card already passes every new `hass` to its features. For
+   each item, compute its complete resolved view from configuration, `hass`, and
+   context: visibility, appearance state, icon, name, text, label,
+   interactivity and action, resolved style values, and problems. The shared
+   modules that do this need no knowledge of what changed.
+2. When an item's icon comes from its entity, include that entity's state object
+   in the item's view, compared by reference. `ha-state-icon` can choose an icon
+   from attributes the feature does not otherwise read, and Home Assistant
+   replaces an entity's state object only when that entity changes.
+3. Compare each item's view with its previous view field by field, after
+   defaults are applied, and request a render only when something differs.
+4. Do not add timers (SF-05).
 
 #### Host context
 
@@ -138,12 +183,21 @@ Register through `window.customCardFeatures` with `configurable: true`, so it
 appears in Home Assistant's feature picker with its editor. Provide
 `isSupported(hass, context)`, returning true only when `context.area_id` is set.
 The feature is then offered for Area Hub Card and Home Assistant's Area Card,
-but not for Tile cards or other hosts, matching the compatibility table below.
+but not for Tile cards or other hosts. Both card types pass an `area_id`, so
+`isSupported` cannot tell them apart; do not try to detect the host to hide the
+feature from the Area Card. If the optional Area Card check fails, the user
+documentation says the feature is offered there but unsupported, and lists the
+known problems.
 
-Both the 2026.5.0 baseline and release 20261125.6 call `isSupported(hass,
+Both supported versions (2026.5.0 and 2026.12.2) call `isSupported(hass,
 context)`, with a context of `{ entity_id?, area_id? }`, and mark the older
 `supported(stateObj)` as deprecated; do not provide `supported`. Both versions
 also call `getStubConfig(hass, context)` when the feature is added.
+
+Register only once. Add the `window.customCardFeatures` entry only if no entry
+with type `area-hub-status` exists, and define each custom element only if it is
+not already defined, as the card does, so loading the resource twice leaves one
+registration.
 
 #### Configuration errors and `setConfig`
 
@@ -186,6 +240,13 @@ Loading that resource registers both the card and the feature, including its
 feature-picker and editor registration, without requiring a card instance to be
 rendered. Registration uses the standard custom-feature mechanism.
 
+The bundle's `ha-nunjucks` startup is a top-level `await` that waits for Home
+Assistant's connection, and modules importing the shared template renderer wait
+for it. The card and the feature are therefore defined only after the template
+engine is ready or has failed: normally at once, because Home Assistant connects
+before it renders a dashboard, and after about 10 s if the connection times out.
+Do not work around this; rendering needs the engine anyway (SF-05).
+
 Share formatting, style evaluation, template evaluation, and validation with the
 card through modules independent of the card element. The feature receives
 configuration, current Home Assistant state, and standard context; it must not
@@ -201,15 +262,15 @@ build is not planned (Deferred scope).
 | Tile Card and other feature hosts | Outside initial support commitments                                         |
 
 Retain Home Assistant **2026.5.0** as the minimum supported version. Verify all
-required behavior on that baseline and a current stable release with Area Hub
+required behavior on that baseline and on 2026.12.2 (see the version table at the top) with Area Hub
 Card, including Bottom/Inline placement, editor round trips, sizing, scrolling,
 and tap actions. Required-host failures are release blockers; do not silently
 raise the minimum or weaken these requirements.
 
 Because first-release items need no area context, other hosts are more likely to
-work than under the previous contract. That is not a support commitment: give
-native Area Card a focused optional check, document tested versions and
-limitations if it passes, and defer it otherwise. Registration alone is not a
+work. That is not a support commitment: give native Area Card a focused optional
+check (acceptance scenario 12), document tested versions and limitations if it
+passes, and document it as unsupported otherwise. Registration alone is not a
 claim of compatibility.
 
 ### SF-02 — Item types and presentation
@@ -229,9 +290,9 @@ empty, so the row does not shift as states change. There is no separate shape
 selector.
 
 A template item's `text` that is an empty or whitespace-only literal counts as
-omitted, so the item is an indicator; the editor removes the key when the field
-is cleared. A `text` template that renders empty still makes a chip showing `—`
-(SF-05).
+omitted, so the item is an indicator. Clearing the field in the editor removes
+the key (SF-13). A `text` template that renders empty still makes a chip showing
+`—` (SF-05).
 
 The same entity may appear in several items. Preserve configured item order and
 do not sort active items ahead of inactive ones.
@@ -244,13 +305,19 @@ entities in the host area when one is available.
 
 Two cases are kept apart:
 
-- **Configuration error:** `entity` is missing, not a string, or not in
-  `domain.object_id` form, including a new item before an entity is picked. The
-  item gets an item diagnostic and renders nothing.
-- **Entity not found:** the ID is well-formed but has no state in Home
-  Assistant, as after an entity is deleted or renamed. This is a runtime case,
-  not a configuration error: the item renders with SF-06's “Not found”
-  appearance, so the user can see that it needs attention.
+- **Configuration error:** `entity` is missing, not a string, or not a valid
+  entity ID, including a new item before an entity is picked. The item gets an
+  item diagnostic and renders nothing.
+- **Entity not found:** the ID is valid but has no state in Home Assistant, as
+  after an entity is deleted or renamed. This is a runtime case, not a
+  configuration error: the item renders with SF-06's “Not found” appearance,
+  and the editor shows the field warning “Entity not found” under the Entity
+  field, so the user can see that it needs attention.
+
+A valid entity ID matches Home Assistant's `isValidEntityId` rule,
+`^(\w+)\.(\w+)$`, the same in both supported versions. Implement the check once
+in a shared module, and use it for entity items, template items, `tap_action`
+targets, and visibility conditions.
 
 `state_content` is optional. It uses the same key as Home Assistant's Tile card
 and badges, so later releases can add values without new syntax:
@@ -262,9 +329,10 @@ and badges, so later releases can add values without new syntax:
 
 As in Home Assistant, the value may be a single string or a list. The first
 release supports only `state`. Any other value, including Home Assistant's own
-`last_changed`, `last_updated`, or an attribute name, or a list containing one,
-is a field warning, and the item renders as an indicator. The value is
-preserved so a later release can support it.
+`last_changed`, `last_updated`, or an attribute name, a list containing one, an
+empty list, or a non-string entry, is a field warning, and the item renders as
+an indicator. The value is preserved so a later release can support it. See
+Value normalization for the full rules.
 
 Formatted state uses Home Assistant's own formatting, including localized state
 text, units, and display precision. Preserve valid zero readings. Textual states
@@ -288,26 +356,38 @@ Other content is deferred, and template items already cover it:
 
 #### Entity active rule
 
-`active_states` is an optional nonempty list of raw state strings. The item is
-active when the entity's current raw state exactly matches one entry. Matching
-is case-sensitive and uses raw Home Assistant states, not localized text. Quote
-YAML state strings such as `"on"` and `"0"`.
+`active_states` is an optional list of raw state strings; a single string counts
+as a one-item list. The item is active when the entity's current raw state
+exactly matches one entry. Matching is case-sensitive and uses raw Home
+Assistant states, not localized text. Quote YAML state strings such as `"on"`
+and `"0"`: dashboards in YAML mode read unquoted `on`, `off`, `yes`, and `no` as
+booleans, and every dashboard reads unquoted numbers as numbers. Value
+normalization says how such values are handled.
 
 | Situation                                  | Result                                                         |
 | ------------------------------------------ | -------------------------------------------------------------- |
-| `active_states` configured                 | Rule item, using the configured list                           |
+| `active_states` is a nonempty list         | Rule item, using the configured list                           |
+| `active_states: []`                        | Plain item, in any domain; set in YAML only (SF-13)            |
 | Omitted, entity domain is an on/off domain | Rule item, defaulting to `["on"]`                              |
 | Omitted, any other domain                  | Plain item: no active/inactive styling                         |
+| Invalid (Value normalization)              | Field warning; treated as omitted                              |
 | Entity state is `unknown`                  | Active only if `unknown` is listed; otherwise inactive (SF-06) |
 | Entity `unavailable` or missing            | Unavailable appearance (SF-06), never active, even if listed   |
 
-The on/off domains are those whose states are just `on` and `off`:
-`binary_sensor`, `input_boolean`, `switch`, `light`, `fan`, `siren`,
-`humidifier`, and `remote`. Each gets the same default, `["on"]`; there are no
-per-domain state lists. Domains whose states carry their own meaning, such as
-`lock` (`unlocked`), `cover` (`open`), and `media_player` (`playing`), stay plain
-unless configured, because whether those states are good or an alert is the
-user's call.
+Exactly these eight on/off domains default to `["on"]`: `binary_sensor`,
+`input_boolean`, `switch`, `light`, `fan`, `siren`, `humidifier`, and `remote`.
+The list is closed, and there are no per-domain state lists. Every other domain
+is plain unless configured. That includes domains whose states carry their own
+meaning, such as `lock` (`unlocked`), `cover` (`open`), and `media_player`
+(`playing`), because whether those states are good or an alert is the user's
+call. It also includes domains whose states are also `on` and `off`, such as
+`automation`, `script`, `update`, `calendar`, and `schedule`, because there
+`on` is often the normal resting state (an enabled automation) or a condition
+the user should decide how to treat (an available update).
+
+`active_states: []` opts any entity item out of active styling, including one in
+an on/off domain: the item is plain, its `color` is an icon accent, and
+`hide_when_inactive` is ignored with a field warning, as on any plain item.
 
 The default depends on the domain in the configured entity ID, not on the
 entity's current state or availability. Do not use truthy/falsy interpretation:
@@ -320,14 +400,25 @@ supplies more complex signals.
 
 #### Template active rule
 
-A template item's optional `active` value is a template, or a literal `true` or
-`false`. The item is a rule item when `active` is configured. It is active when
-the result is boolean `true` and inactive when it is boolean `false`.
-`ha-nunjucks` already returns a boolean for a rendered `true` or `false` in any
-case, so `{{ count > 0 }}` works without extra handling. Any other result,
-including an empty result or a render error, is a field warning: render the item
-inactive and keep the rest of the item working. Do not interpret other strings
-or numbers as truthy.
+A template item's optional `active` value is read as follows. The item is a rule
+item whenever `active` is configured and not blank.
+
+| `active` value                                                             | Result                                                      |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| YAML boolean `true` or `false`                                             | Rule item, always active or always inactive                 |
+| A template                                                                 | Rule item; the rendered result is read as in the rows below |
+| A string `true` or `false`, in any case, ignoring surrounding whitespace   | Same as the boolean                                         |
+| An empty or whitespace-only literal string                                 | Treated as omitted: a plain item, no warning                |
+| Any other string, such as `yes`, `on`, or `1`, or an empty rendered result | Rule item; field warning; renders inactive                  |
+| Any other type, such as a number or object, or a render error              | Rule item; field warning; renders inactive                  |
+
+A rendered result and a literal string go through the same interpretation, so a
+value typed into the editor, written in YAML, or produced by a template behaves
+the same, and the editor never rewrites what the user typed. `ha-nunjucks`
+already returns a boolean for a rendered `true` or `false` in any case, so
+`{{ count > 0 }}` works without extra handling. Do not interpret other strings or
+numbers as truthy. Only `active` interprets literal strings this way; a literal
+`text: True` is displayed as typed.
 
 #### Visibility
 
@@ -346,84 +437,100 @@ neighbors; do not reserve space for hidden items.
 A boolean, defaulting to `false`. When `true`, a rule item is hidden only while
 it is **confirmed inactive**:
 
-| Item result                                 | Rendered with `hide_when_inactive: true`   |
-| ------------------------------------------- | ------------------------------------------ |
-| Active                                      | Yes                                        |
-| Inactive                                    | No                                         |
-| Entity `unknown`                            | Yes, without a marker                      |
-| Entity `unavailable` or missing             | Yes, with its SF-06 `?` or `—`             |
-| Template `active` renders an invalid result | Yes, inactive styling with a field warning |
+| Item result                        | Rendered with `hide_when_inactive: true`   |
+| ---------------------------------- | ------------------------------------------ |
+| Active                             | Yes                                        |
+| Inactive                           | No                                         |
+| Entity `unknown`                   | Yes, without a marker                      |
+| Entity `unavailable` or missing    | Yes, with its SF-06 `?` or `—`             |
+| Template `active` value is invalid | Yes, inactive styling with a field warning |
 
 Unknown, unavailable, and missing items stay visible so that an alert whose
 sensor has not reported, or has dropped offline, is not silently hidden. An
-invalid template result is not confirmed inactive, so the item also stays
+invalid `active` value is not confirmed inactive, so the item also stays
 visible; the field warning explains why.
 
 On a plain item, which has no active rule, `hide_when_inactive` is ignored with a
 field warning. In the editor it appears as a **Hide when inactive** toggle, shown
-only for rule items.
+only for rule items. A template item whose `active` is blank is plain, so the
+toggle is hidden.
 
 ##### `visibility`
 
-An optional list of conditions in Home Assistant's dashboard visibility shape.
-All listed conditions must be met. An omitted or empty list is always met.
-`visibility` is YAML-only in the first release (SF-13).
+An optional list of conditions in Home Assistant's dashboard visibility shape; a
+single condition object counts as a one-item list. `visibility` is YAML-only in
+the first release (SF-13).
 
-Support these condition types, all present in both the 2026.5.0 baseline and
-current Home Assistant releases:
+Support these condition types, all present in both supported versions:
 
 | Condition       | Fields                                                                                   |
 | --------------- | ---------------------------------------------------------------------------------------- |
 | `state`         | Optional `entity`/`entity_id`, optional `attribute`, and `state` or `state_not`          |
 | `numeric_state` | Optional `entity`/`entity_id`, optional `attribute`, and at least one of `above`/`below` |
-| `and`           | `conditions`: a list; met when all are met                                               |
-| `or`            | `conditions`: a list; met when any is met                                                |
-| `not`           | `conditions`: a list; met when not all are met                                           |
+| `and`           | `conditions`; met when all are met                                                       |
+| `or`            | `conditions`; met when any is met                                                        |
+| `not`           | `conditions`; met when not all are met                                                   |
 
-Evaluate them with these rules, which follow Home Assistant's frontend
-(`validate-condition.ts`) on both supported versions:
+In `and`, `or`, and `not`, `conditions` may be a list or a single condition
+object, which counts as a one-item list, as current Home Assistant releases
+allow.
 
-| Rule                     | Behavior                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Entity                   | `entity_id` if present, otherwise `entity`, otherwise the item's `entity`. With none of these, warn and treat as met. |
-| Missing entity           | `state` compares against `unknown`. `numeric_state` is not met.                                                       |
-| Attribute                | Compare the attribute's value as a string; a missing or null attribute compares as `unknown`.                         |
-| `state`                  | Met when the state is in the list (a single string counts as a one-item list). Raw states, exact, case-sensitive.     |
-| `state_not`              | Met when the state is not in the list. A missing or `unavailable` entity therefore meets `state_not: "off"`.          |
-| Both `state`/`state_not` | `state` wins, as in Home Assistant.                                                                                   |
-| `numeric_state` value    | Parse the state as a number; a non-numeric state (including `unknown`/`unavailable`) is not met.                      |
-| `above` / `below`        | Strict: state > `above` and state < `below`. A bound that is an entity ID uses that entity's numeric state.           |
-| Invalid bound            | A bound that is not a number or a resolvable entity is ignored, as in Home Assistant.                                 |
-| Empty `and`/`or`/`not`   | Met.                                                                                                                  |
+A condition is **usable** when Home Assistant's frontend could evaluate it as
+intended: a supported type with the fields it needs and an entity it can
+resolve. Decide visibility in four steps:
+
+1. Evaluate each usable condition exactly as Home Assistant's frontend
+   (`validate-condition.ts`) does on both supported versions, using the rules
+   below. The only deliberate difference is that state values are compared
+   literally.
+2. Skip each unusable condition with a field warning, as if it were not in the
+   list. Unusable means: an unsupported or unknown type, including `screen`,
+   `user`, `time`, `location`, `view_columns`, and core automation conditions
+   such as `template` or `sun`; no `condition` key (the legacy conditional-card
+   shape); a `state` condition with neither `state` nor `state_not`; a
+   `numeric_state` condition with neither `above` nor `below`; no resolvable
+   entity; a `state` or `state_not` value that is not a string or a list of
+   strings (Value normalization); or an `and`, `or`, or `not` whose `conditions`
+   is an empty list. Skipped conditions are preserved unchanged.
+3. Skip an `and`, `or`, or `not` whose usable children were all skipped. One with
+   no `conditions` key is also skipped, without a warning; Home Assistant counts
+   it as met, so it has no effect there either.
+4. The item is visible when every remaining top-level condition is met, and when
+   none remain.
+
+Skipping, rather than treating an unusable condition as met, keeps a mistake from
+hiding an item through `not` and from overriding valid siblings in `or`. Any
+condition Home Assistant can evaluate gives the same result here, apart from the
+literal state values; only configurations Home Assistant would also mishandle
+behave differently, and those show a warning. Dashboards already handle screen
+and user visibility at the card or section level.
+
+Rules for usable conditions:
+
+| Rule                     | Behavior                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entity                   | `entity_id` if present, otherwise `entity`, otherwise the item's `entity`. With none of these, the condition is unusable.                             |
+| Missing entity           | `state` compares against `unknown`. `numeric_state` is not met.                                                                                       |
+| Attribute                | `state`: compare the attribute's value as a string; a missing or null attribute compares as `unknown`. `numeric_state`: use the attribute's value.    |
+| `state`                  | Met when the state is in the list (a single string counts as a one-item list). Raw states, exact, case-sensitive.                                     |
+| `state_not`              | Met when the state is not in the list. A missing or `unavailable` entity therefore meets `state_not: "off"`.                                          |
+| Both `state`/`state_not` | `state` wins, as in Home Assistant.                                                                                                                   |
+| `numeric_state` value    | Convert with JavaScript `Number()`, as Home Assistant does; `NaN`, including from `unknown` or `unavailable`, is not met. `""` and `null` become `0`. |
+| `above` / `below`        | Strict: state > `above` and state < `below`. A bound that is an entity ID uses that entity's state, converted with `Number()`.                        |
+| Invalid bound            | A bound that converts to `NaN`, including an entity ID with no state, is ignored, as in Home Assistant.                                               |
 
 Defaulting `entity` to the item's entity matches Home Assistant, which falls back
 to the card's context entity in the same way. Accepting `entity_id` matches
 current releases, which also accept the core automation shape; write `entity`
 when the feature generates a condition.
 
-Two deliberate differences from Home Assistant:
-
-- **State values are compared literally.** Home Assistant also treats a `state`
-  or `state_not` value that is an entity ID as that entity's current state. This
-  feature does not; document it as a known difference.
-- **Unsupported conditions are met, not failed.** Home Assistant evaluates an
-  unrecognized condition as an incomplete state condition, which hides the card.
-  Here, `screen`, `user`, `time`, `location`, `view_columns`, core automation
-  conditions such as `template` or `sun`, and any unknown type are preserved,
-  produce a field warning, and are treated as met, so a typo never silently
-  hides an item. Dashboards already handle screen and user visibility at the
-  card or section level.
+**State values are compared literally.** Home Assistant also treats a `state` or
+`state_not` value that is an entity ID as that entity's current state. This
+feature does not; document it as a known difference.
 
 Because `state: "on"` is not met when an entity is unavailable, the `visibility`
 form hides unavailable alerts. Document `hide_when_inactive` as the way to hide
 quiet alerts while keeping offline sensors visible.
-
-##### Update tracking
-
-An item's visibility depends on every entity its conditions read, including
-entities used as `above`/`below` bounds. If the feature limits re-rendering to
-changes in entities it uses, include these condition entities, or visibility will
-go stale.
 
 ### SF-05 — Template items
 
@@ -442,6 +549,15 @@ A field value containing `{{ }}` or `{% %}`, including across line breaks, is a
 template; any other string is a literal. Use the same detection as card
 `style_vars` under AH-13; the package's own `hasTemplate` check misses templates
 that span lines.
+
+Template syntax in an entity item's `icon`, `name`, or `color`, detected the
+same way, is a field warning: “Templates work only on template items; change the
+item type or remove the template.” The field uses its automatic default, the
+value is preserved, and it is never rendered or displayed raw. This happens
+routinely when an item's type changes from Template to Entity (SF-13), and
+switching back restores the template. `text` and `active` on an entity item are
+dormant and ignored without a warning. Other fields, such as `navigation_path`,
+are literal on every item type, as in Home Assistant, and need no such check.
 
 A literal number in YAML, such as `text: 0` or `name: 123`, is read as its
 string form. A literal boolean is valid only for `active`. Any other non-string
@@ -476,9 +592,16 @@ interprets results as follows:
   use the fallback.
 - **Trimming.** Results are trimmed of surrounding whitespace.
 
+Extract this result handling (trimming, nullish to empty, case-insensitive
+`true`/`false` to boolean) from `renderTemplateValue` into one small function.
+Rendered results go through it, and so do literal `active` strings (SF-04).
+
 `renderTemplateValue` currently takes no template context. Extend it with an
 optional context argument for the `entity` variable below, rather than adding a
 second renderer, so the card and the feature keep one rendering path.
+`renderTemplateValue` throws when a template fails to render; wrap each field's
+call in its own `try`/`catch`, as card `style_vars` do, so a failure becomes a
+field warning for that field only.
 
 #### The `entity` field
 
@@ -497,6 +620,20 @@ marker, even when its `entity` is unavailable; its templates decide what to
 show. Document this, with an example that renders `—` for an unavailable entity
 if the user wants that behavior.
 
+When `entity` is a valid ID with no state object, it is still set: templates see
+the variable, the default icon is `mdi:link-variant-off`, the default name is
+the entity ID, and the editor shows “Entity not found” under the Entity field.
+An explicit or templated `icon` or `name` still wins, and there is no marker and
+no forced neutral styling.
+
+When `entity` is malformed (not a string, not a valid entity ID, or containing
+template syntax), it is a field warning, “Invalid entity ID,” the value is
+preserved, and the item behaves as if `entity` were omitted in every way: no
+`entity` variable, default icon `mdi:information-outline` and name “Status,” no
+default entity for conditions, and a default tap action of `none`. It is not an
+item diagnostic, because a template item can show something without its
+entity.
+
 Example: a temperature chip that turns active above 26 °C, using the entity's
 own icon, name, and formatted state:
 
@@ -514,29 +651,35 @@ Render templates as described under Rendered results, passing the item's
 `entity` (when set) as template context. No `ha-nunjucks` global is named
 `entity`, so the variable does not shadow a function.
 
-`ha-nunjucks` starts asynchronously, after Home Assistant's connection is ready,
-and its shared environment (`window.haNunjucks.env`) does not exist until then.
-`renderTemplateValue` returns no result while it is missing, and
-`isTemplateEngineReady()` reports it, so the feature distinguishes these cases:
+`ha-nunjucks` creates its shared environment (`window.haNunjucks.env`) as soon
+as it is imported, then waits for Home Assistant's connection to set up `hass`,
+its registries, and its formatters. If that startup fails, for example after a
+connection timeout, it deletes `window.haNunjucks` and does not retry. A newer
+copy loaded by another card replaces the shared object, creates its own
+environment in the same step, and can later delete it the same way. Because the
+bundle waits for startup before defining the card and the feature (SF-01), a
+missing environment effectively means the engine failed or was removed; there
+is no separate “not ready yet” state to handle.
 
-- **Not ready yet:** template items render nothing, as before states load
-  (SF-06), and re-check on the next update. Entity items are unaffected.
-- **Startup failed:** if `ha-nunjucks` gives up, for example after a connection
-  timeout, it removes its environment and does not retry. Treat the engine as
-  failed once states have loaded and no environment exists after the next
-  update. Each template item then shows one item diagnostic, “Template engine
-  unavailable,” and renders nothing.
+1. Check `isTemplateEngineReady()` on every render.
+2. **Environment present:** render each templated field, catching render
+   errors per field (Rendered results).
+3. **Environment absent:** each template item renders nothing and gets the item
+   diagnostic “Template engine unavailable.” Templated `style_vars` values are
+   skipped, as card `style_vars` already are. Entity items are unaffected.
+4. This is not permanent. If an environment appears later, for example when
+   another card loads a working copy, template items render on the next update
+   without a reload.
+5. Before `hass.states` exists, render no items (SF-06); that covers the first
+   render.
 
 Never display a raw, unrendered template.
 
 A template can read any entity, so the feature cannot know which state changes
-affect it. Re-render template items on every Home Assistant state update, even if
-other items limit their updates to the entities they use. Keep each field's last
-rendered output and redraw an item only when an output changes, so frequent
-updates do not cause needless rendering. Compare resolved values, after
-defaults are applied, not raw template output: an `entity`-derived default icon
-can change with state, such as an open versus closed door, while every template
-output stays the same.
+affect it. Template items re-render on every update under SF-01's update rule.
+That rule's comparison of resolved values, after defaults are applied, means an
+`entity`-derived default icon can still change with state, such as an open
+versus closed door, while every template output stays the same.
 
 Templates using time functions such as `now()` or `relative_time` re-render only
 when some Home Assistant state changes. Do not add a timer in the first release;
@@ -558,15 +701,22 @@ Home Assistant's server-side Jinja engine. User documentation must say:
   frontend's own entity formatter, the same one entity chips use, so it returns
   units and display precision (for example “21.5 °C”). Home Assistant's
   server-side `state_translated` does not include units.
-- **Typos render empty, not as errors.** An undefined name, such as `entty`
-  for `entity`, renders as empty text, so the field silently uses its fallback.
-  Use the editor's live preview to catch these.
+- **Typos behave in two ways.** A misspelled function or filter name, such as
+  `stats('x')` or `| flaot`, is a render error: the field uses its fallback and
+  the editor shows a warning. A misspelled variable, such as `entty` for
+  `entity`, renders empty with no warning, including when it is passed to a
+  helper such as `states()` or `state_translated()`. A filter such as `float(0)`
+  then turns that empty value into a real result, so an `active` template can
+  quietly always be `false`. Check every template in the editor's live preview.
 - **No HTML escaping.** `&`, `<`, `>`, and quotes display as rendered; no
   `| safe` filter is needed.
-- **Registry-based functions may be briefly empty.** `ha-nunjucks` loads the
-  label and entity registries asynchronously after startup. Templates using
-  label, area, or registry helpers can render empty on the first render and
-  correct themselves on the next state update.
+- **Some functions may be briefly empty or fail.** `ha-nunjucks` loads the label
+  and entity registries asynchronously after startup. Templates using label,
+  area, or registry helpers can render empty on the first render and correct
+  themselves on the next state update. While a newer copy loaded by another
+  card is still starting, helpers that need its formatters or registries, such
+  as `number_translated` or the date and time helpers, can also briefly fail;
+  that is an ordinary field warning that clears on the next update.
 - **The engine version is shared.** `ha-nunjucks` keeps one environment on the
   page, and the newest version loaded by any custom card replaces it for every
   card. Template behavior can therefore change when another card is installed or
@@ -583,20 +733,25 @@ from “not responding,” and the feature does too:
 - **`unavailable`** and a missing state object mean the entity is not
   responding or does not exist. These are actionable and get the `?` marker.
 
-| State                      | Indicator                               | Chip                                      | Can be active?                          | With `hide_when_inactive` | Label reason  |
-| -------------------------- | --------------------------------------- | ----------------------------------------- | --------------------------------------- | ------------------------- | ------------- |
-| `unknown`                  | Neutral icon, no marker                 | Neutral, Home Assistant's formatted state | Only if `unknown` is in `active_states` | Stays visible             | “Unknown”     |
-| `unavailable`              | Neutral icon with a small `?`           | Neutral, text `—`                         | Never                                   | Stays visible             | “Unavailable” |
-| Entity has no state object | `mdi:link-variant-off` with a small `?` | Neutral, text `—`                         | Never                                   | Stays visible             | “Not found”   |
+| State                      | Indicator                                                        | Chip              | Can be active? | With `hide_when_inactive` |
+| -------------------------- | ---------------------------------------------------------------- | ----------------- | -------------- | ------------------------- |
+| `unavailable`              | Neutral icon with a small `?`                                    | Neutral, text `—` | Never          | Stays visible             |
+| Entity has no state object | `mdi:link-variant-off`, even with an explicit `icon`, with a `?` | Neutral, text `—` | Never          | Stays visible             |
 
-A chip at `unknown` shows Home Assistant's formatted text for it, the localized
-“Unknown,” as the tile card does. Chips at `unavailable` or with no state object
-show the compact `—`, and the label carries the reason.
+This appearance overrides the item's active rule and any plain-item `color`
+(SF-07). Chips at `unavailable` or with no state object show the compact `—`,
+and the label carries the reason (SF-10). Not found replaces even an explicit
+`icon`, because both cases carry the `?` marker and the icon is the only visible
+sign that the configuration needs fixing. Names are not visible, so a string
+`name` is kept for the label.
 
-`unknown` stays visible under `hide_when_inactive` even though it is not active:
-a leak sensor at `unknown` after a restart is not confirmed dry, so it should not
-vanish. This is the only place `unknown` is treated differently from other
-states.
+`unknown` is an ordinary state for styling: a rule item is active at `unknown`
+only if `unknown` is in `active_states`, and a plain item keeps its `color`. A
+chip at `unknown` shows Home Assistant's formatted text for it, the localized
+“Unknown,” as the tile card does. `unknown` differs from other states in one
+place only: it stays visible under `hide_when_inactive` even though it is not
+active, because a leak sensor at `unknown` after a restart is not confirmed dry
+and should not vanish.
 
 The `?` marker and `—` text make unavailability visible without relying on
 color. Unavailable and missing items are hidden only by an explicit `visibility`
@@ -604,7 +759,8 @@ condition (SF-04).
 
 Template items have no availability behavior of their own: their templates
 decide what to show. A template render error uses the fallbacks in SF-05 and a
-field warning; it does not add a `?` marker.
+field warning; it does not add a `?` marker. A template item whose `entity` is
+not found only changes its default icon and name (SF-05).
 
 #### Marker treatment
 
@@ -633,12 +789,20 @@ A tinted background means one thing: the item is active. Every other state uses
 the same neutral surface. Color on a plain item is an icon accent only, and chip
 text stays readable unless there is no data to show.
 
-| Item state          | Icon                                                  | Chip text                | Background                  |
+Decide an item's appearance state in this order, and use the first that applies:
+
+1. **Unavailable:** an entity item whose entity is `unavailable` or has no state
+   object (SF-06). Template items skip this step.
+2. **Active or inactive:** a rule item, decided by its rule alone. For entity
+   items, `unknown` is just another raw state.
+3. **Plain:** every other item, in every state that reaches this step, including
+   `unknown`.
+
+| Appearance state    | Icon                                                  | Chip text                | Background                  |
 | ------------------- | ----------------------------------------------------- | ------------------------ | --------------------------- |
 | Active rule item    | Active icon color; the active color by default        | Theme primary text color | Active color at 20% opacity |
 | Inactive rule item  | Neutral theme icon color                              | Theme primary text color | Neutral surface             |
 | Plain item          | `color` when configured, otherwise neutral icon color | Theme primary text color | Neutral surface             |
-| Unknown (SF-06)     | Neutral icon color, no marker                         | Theme primary text color | Neutral surface             |
 | Unavailable (SF-06) | Neutral; indicators add `?`                           | `—`, neutral icon color  | Neutral surface             |
 
 Resolve the default active color through `--primary-color`. Resolve neutral icons,
@@ -646,8 +810,11 @@ and the unavailable `—`, through `--state-icon-color` with
 `--secondary-text-color` as fallback. Use `--primary-text-color` for chip text.
 The neutral surface defaults to the primary text color mixed at 8% with
 transparent; confirm it in light/dark visual checks. Apply opacity to
-backgrounds only; icons and text stay fully opaque. Items have no border by
-default.
+backgrounds only; icons and text stay fully opaque. Compute the active
+background as
+`color-mix(in srgb, <active color> calc(<opacity> * 100%), transparent)`, using
+`--area-hub-status-active-background-opacity`; do not dim the whole item with
+element opacity. Items have no border by default.
 
 Inactive chips keep normal text because their text is still information, such as
 “Idle” or a count of `0`. The neutral background and icon distinguish them from
@@ -661,17 +828,40 @@ Each item has one optional `color`:
   tint is never shown for an item that is not active.
 
 Chip text never takes the item's color. Clearing the color restores the theme
-default. Accept Home Assistant's shared color-picker theme/named choices and
-custom hex values; template items may also render a color (SF-05). Do not infer
-colors from domain, device class, or state.
+default. Do not infer colors from domain, device class, or state.
+
+Interpret a `color` value as Home Assistant's `computeCssColor` does, as on the
+Tile card:
+
+1. One of Home Assistant's 25 theme color names (`primary`, `accent`, `red`,
+   `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`,
+   `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`,
+   `deep-orange`, `brown`, `light-grey`, `grey`, `dark-grey`, `blue-grey`,
+   `black`, `white`) or its 3 YAML-only names (`primary-text`,
+   `secondary-text`, `disabled`) becomes `var(--<name>-color)`. So `color: red`
+   means Home Assistant's theme red, not CSS `red`; document this.
+2. Any other string must pass `CSS.supports("color", value)`, which accepts hex,
+   `rgb()`, `hsl()`, and CSS color names that are not Home Assistant names.
+   Values containing `var()` are accepted under AH-13's rule: allowed, but a
+   working result is not guaranteed.
+3. Anything else, including the picker's special `state` and `none` values, a
+   boolean, or a blank rendered result, is a field warning, and the item uses
+   its default color.
+
+Templated colors follow the same rules after rendering and trimming (SF-05).
+Move the theme name list into a small module shared with the card. The card's
+own `icon_color` validation and messages do not change.
 
 Users who want a state-dependent signal with a tint should give the item an
 active rule (`active_states`, or a template item's `active`) rather than
 templating a plain item's color. A templated plain color stays a subtle icon
 accent by design.
 
-In the editor, label the picker **Active color** for rule items and **Icon
-color** for plain items.
+In the editor, use Home Assistant's `ui_color` selector with
+`include_state: false` and `include_none: false`, as the card does. Label it
+**Active color**, with `default_color: primary`, for rule items, and **Icon
+color**, with no `default_color` and a “Neutral” placeholder, for plain items.
+Clearing the picker removes the key.
 
 The active icon color defaults to the active color but can be overridden
 separately through `--area-hub-status-active-icon-color` (SF-12). Together with
@@ -701,7 +891,10 @@ placement. No Center or space-between option.
 
 Keep one horizontal line, vertically centered, with natural item widths. End
 alignment does not reverse configured order. No per-item positioning or
-wrapping; use multiple feature instances for additional rows.
+wrapping. Use more feature instances to show more items at once. Each occupies
+its own host slot (AH-05): with Bottom placement each slot is a full-width row;
+with Inline placement, slots after the first are paired side by side at half
+width, so they overflow sooner. For stacked full-width rows, use Bottom.
 
 Use CSS logical properties (`inline-start`/`inline-end`, `margin-inline`, and
 similar) throughout so right-to-left layout needs no separate code path.
@@ -743,19 +936,19 @@ Keyboard access follows from SF-10: interactive items are buttons, and the
 browser scrolls a focused button into view. The row itself is not a Tab stop,
 and there are no custom arrow-key bindings. Passive items past the edge remain in
 the accessibility tree for screen readers. Users who need every item visible at
-once should use more space or additional feature instances.
+once should use more space, additional feature instances, or Bottom placement.
 
 ### SF-09 — Compact dimensions and height
 
-| Dimension                                  | Default                                         |
-| ------------------------------------------ | ----------------------------------------------- |
-| Indicator diameter and chip visible height | 32 px                                           |
-| Item icon glyph                            | 18 px                                           |
-| Chip text                                  | Home Assistant body font, 12 px at font scale 1 |
-| Gap between items                          | 6 px                                            |
-| Chip horizontal padding                    | 10 px                                           |
-| Gap between a chip's icon and text         | 4 px, starting value for visual tuning          |
-| Corners                                    | Circle / fully rounded ends                     |
+| Dimension                                  | Default                                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Indicator diameter and chip visible height | 32 px                                                                                                                                                               |
+| Item icon glyph                            | 18 px                                                                                                                                                               |
+| Chip text                                  | `var(--ha-font-family-body)`, `var(--ha-font-weight-normal, 400)`, size `var(--ha-font-size-s, 12px)`, which Home Assistant already scales by the user's font scale |
+| Gap between items                          | 6 px                                                                                                                                                                |
+| Chip horizontal padding                    | 10 px                                                                                                                                                               |
+| Gap between a chip's icon and text         | 4 px, starting value for visual tuning                                                                                                                              |
+| Corners                                    | Circle / fully rounded ends                                                                                                                                         |
 
 The visible shape is also the pointer target. There is no enlarged invisible hit
 area. At the 32 px default, items meet the WCAG 2.2 AA minimum target size of
@@ -791,15 +984,17 @@ Resolve requested height in this order:
 4. 32 px fallback.
 
 `item_height` is first because it is the explicit configuration field the editor
-shows; a change there must always take effect. Apply it last, as
-`--feature-height` on the feature's host element, so it overrides any
-`style_vars` value. When `item_height` and a feature-local height in
-`style_vars` are both set, show a field warning on **Item height** that the
-style value is being ignored. Neither value is rewritten.
+shows; a change there must always take effect. When `item_height` is set,
+feature-scope style resolution (SF-12) drops `--feature-height` and
+`--area-hub-status-item-height` from the feature-local values it applies, and
+sets `--feature-height` from `item_height` on the feature's host element. This
+does not depend on the order in which inline properties are set. When
+`item_height` and a feature-local height in `style_vars` are both set, show a
+field warning on **Item height** that the style value is being ignored. Neither
+value is rewritten.
 
 Home Assistant's feature container sets `--feature-height: 42px` and
-`--feature-button-spacing: 12px` locally in both the 2026.5.0 baseline and
-current releases, so `var(--feature-height, 32px)` alone would inherit 42 px.
+`--feature-button-spacing: 12px` locally in both supported versions, so `var(--feature-height, 32px)` alone would inherit 42 px.
 Establish compact defaults on this feature's host element instead:
 
 ```css
@@ -825,12 +1020,13 @@ browser checks.
 
 #### Identity defaults
 
-| Item type               | Default icon                                                              | Default name                                       |
-| ----------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
-| Entity                  | Entity's configured icon, otherwise Home Assistant's state-dependent icon | Home Assistant's default entity name (below)       |
-| Entity, not found       | `mdi:link-variant-off`                                                    | The configured entity ID                           |
-| Template, with `entity` | As for an entity item                                                     | As for an entity item                              |
-| Template, no `entity`   | `mdi:information-outline`                                                 | “Status” (English, like the feature's own strings) |
+| Item type                                | Default icon                                                              | Default name                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Entity                                   | Entity's configured icon, otherwise Home Assistant's state-dependent icon | Home Assistant's default entity name (below)               |
+| Entity, not found                        | `mdi:link-variant-off`, replacing even an explicit `icon` (SF-06)         | A string `name` if set, otherwise the configured entity ID |
+| Template, with `entity`                  | As for an entity item                                                     | As for an entity item                                      |
+| Template, `entity` not found             | `mdi:link-variant-off`; an explicit or templated `icon` wins              | The entity ID; an explicit or templated `name` wins        |
+| Template, no `entity` or a malformed one | `mdi:information-outline`                                                 | “Status” (English, like the feature's own strings)         |
 
 Draw entity-derived icons with Home Assistant's `ha-state-icon`, as the card's
 alert badge already does. It applies the entity's own icon setting,
@@ -861,9 +1057,10 @@ versions. A template item's `name` is a plain string or a template (SF-05) and
 does not accept name parts. Name parts on an entity whose state is not found
 fall back to the configured entity ID.
 
-Clearing or blanking `icon` or `name` restores the automatic default without
-rewriting YAML. Entity, device, and area renames and language changes update
-derived names; a string name stays as entered. The editor previews the resolved
+A blank `icon` or `name` in YAML means the automatic default; clearing the field
+in the editor removes the key (SF-13). Entity, device, and area renames and
+language changes update derived names through SF-01's update rule; a string name
+stays as entered. The editor previews the resolved
 icon and name without saving them.
 
 Names describe the item, not its result: do not derive “open” or “safe” from an
@@ -886,7 +1083,9 @@ release requires:
   `role="listitem"`, so screen readers announce the row and its item count.
   Give the list an accessible name: “<area name> status” when the host provides
   an area context, otherwise “Status.” Hidden items are not rendered and are not
-  counted.
+  counted. When no item is rendered (all hidden, all with diagnostics, or before
+  states load), keep the row but drop `role="list"` and its name, because an
+  empty named list is announced as “list, 0 items” in some screen readers.
 - **Interactive items are buttons.** Inside its list item, render each
   interactive item as a native `<button>` with an accessible label. Enter or
   Space activates it once.
@@ -894,28 +1093,44 @@ release requires:
   passive item has no button and no Tab stop. Put its label in visually hidden
   text inside the list item. ARIA does not allow `aria-label` on a generic
   element, and several screen readers ignore it there.
-- **Labels combine name and current result.** Use the item name, then the chip
-  text or the localized entity state, then any SF-06 reason. Examples:
-  “Kitchen window, Open”; “Kitchen temperature, 21.5 °C”; “Kitchen moisture,
-  Unavailable”; “Doorbell button, Unknown.” Do not repeat a reason that the
-  formatted state already says, as with `unknown`. For plain indicators, the
-  localized state is enough; do not guess meanings from custom `active_states`.
-  Labels do not describe the tap action; the button role already signals that
-  the item does something.
+- **Labels combine name and current result**, with parts joined by “, ”:
+
+  | Item                                               | Label                                                                                            |
+  | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+  | Entity item, state available (including `unknown`) | Name, then Home Assistant's formatted state                                                      |
+  | Entity item, `unavailable`                         | Name, then Home Assistant's formatted state (“Unavailable”)                                      |
+  | Entity item, not found                             | Name, then “Not found”                                                                           |
+  | Template item, chip                                | Name, then the rendered text (left out when empty), then “Active” or “Inactive” if it has a rule |
+  | Template item, indicator                           | Name, then “Active” or “Inactive” if it has a rule                                               |
+
+  Examples: “Kitchen window, Open”; “Kitchen temperature, 21.5 °C”; “Kitchen
+  moisture, Unavailable”; “Doorbell button, Unknown”; “Open windows, 2, Active.”
+  Labels never include the decorative `—`. Template items never read their
+  `entity`'s state; their templates decide what they show. Only template rule
+  items add “Active” or “Inactive,” because for entity items the state text is
+  the rule's input and the word would mostly repeat it; an invalid `active`
+  value reads “Inactive,” matching how the item looks. Do not guess meanings
+  from custom `active_states`. Labels do not describe the tap action; the button
+  role already signals that the item does something.
+
 - **Decorative parts are hidden.** Hide the item icon, the `?` marker, and the
   visible chip text from assistive technology, since the label already carries
   them.
 - **No color-only status for unavailability.** Unavailability uses the `?`
   marker or `—` (SF-06). Active versus inactive is conveyed by color and tint
-  visually, as in Home Assistant's tile icons, and by the label for screen
-  readers.
+  visually, as in Home Assistant's tile icons. Screen readers get it from the
+  entity's state for entity items and from the “Active” or “Inactive” word for
+  template items.
 - **Forced colors.** Under `@media (forced-colors: active)`, where the browser
   replaces colors and backgrounds, give active items a 1 px `Highlight` border
   and other items none, so active and inactive remain distinguishable. This
   overrides `item-border` only in that mode.
-- **Visible, unclipped focus.** Draw the focus ring inside the item, using an
-  `outline` with a negative `outline-offset` equal to its width, in Home
-  Assistant's focus color. The scroll container clips anything outside the
+- **Visible, unclipped focus.** Draw the focus ring inside the item: a
+  `2px solid var(--primary-color)` outline with `outline-offset: -2px`, as the
+  card's own focus ring uses, plus a 2 px inset `box-shadow` in
+  `var(--card-background-color)` just inside it. The two tones keep the ring
+  visible on a solid active surface in the primary color, where a primary
+  outline alone disappears. The scroll container clips anything outside the
   row's height, so an outer ring would be cut off. Do not suppress the ring.
 - **Logical properties** for right-to-left layout (SF-08).
 
@@ -923,8 +1138,8 @@ release requires:
 
 Text that Home Assistant formats or translates, such as entity states,
 “Unknown,” and “Unavailable,” comes from Home Assistant in the user's language.
-The feature's own strings, such as “Not found,” the “Status” fallback name, and
-the list name, follow the card's existing approach: Home Assistant translations
+The feature's own strings, such as “Not found,” “Active,” “Inactive,” the
+“Status” fallback name, and the list name, follow the card's existing approach: Home Assistant translations
 where Home Assistant owns the string, English otherwise. Full feature
 localization is out of scope for the first release.
 
@@ -958,11 +1173,30 @@ configuration. Support these actions:
 | `url`       | Opens `url_path`                              |
 | `none`      | Nothing; the item is passive                  |
 
-Validate them with the card's existing action validation, extended to accept
-`more-info`, rather than a separate validator. `navigate` and `url` use the same
-required fields and rules as the card's own `tap_action`. Home Assistant's
-optional `confirmation` setting is preserved and honored, since Home Assistant
-handles it.
+Validate actions with one shared, pure check that the card and the feature both
+use:
+
+1. It takes the action object and the list of allowed actions, and returns a
+   list of problems, each with a path and a message. It never throws.
+2. It checks that `action` is a string in the allowed list, that `navigate` has
+   a nonblank `navigation_path` and `url` a nonblank `url_path`, and that
+   `more-info`'s optional `entity` is a valid entity ID. It keeps today's
+   `perform-action` checks on `perform_action`, `data`, and `target`, which only
+   the card uses.
+3. The card passes `none`, `navigate`, `url`, and `perform-action`, and throws
+   its first problem, so its accepted actions, behavior, and messages do not
+   change. The card does not accept `more-info`.
+4. The feature passes `none`, `more-info`, `navigate`, and `url`. Every problem
+   is a field warning; the item renders passive and the saved value is
+   untouched. The feature reports three kinds with distinct messages:
+   **deferred** (`toggle` or `perform-action`, not supported yet), **unknown**
+   (any other action string), and **malformed** (not an object, an empty object,
+   a missing or blank required path, or an invalid `entity`).
+5. Home Assistant's optional `confirmation` is passed through unchecked, as the
+   card does; Home Assistant's own action handler interprets it.
+
+A More-info target that does not exist yet is a runtime state, not a
+configuration problem, and is handled under More-info target below.
 
 #### Default action
 
@@ -976,7 +1210,8 @@ When `tap_action` is omitted:
 
 This matches Home Assistant's badges and Mushroom's entity chips, where tapping
 an item opens its details. Users opt out with `tap_action: { action: none }`.
-The editor shows the default as a placeholder and never saves it.
+The editor shows the default as a placeholder and never saves it; a value the
+user picks explicitly is saved, even when it equals the default.
 
 #### More-info target
 
@@ -1022,13 +1257,17 @@ state-changing actions.
 Support YAML-only `style_vars` maps at feature and item level, accepting static
 CSS values, `var()` references, and templates, as card `style_vars` do under
 AH-13. Overrides affect only their feature instance or item. The visual editor
-does not edit style maps but preserves them and reports field-specific warnings.
+does not edit style maps but preserves them, and shows their warnings in its YAML
+settings sections (SF-13).
 
 Feature scope controls shared geometry, typography, padding, and default colors.
 Item scope controls icon and text size, chip padding, chip maximum width, colors,
-and tint strength. Height, inter-item spacing, and rounding are feature-scoped;
-reject them at item scope, including their standard aliases, with a field warning
-that affects only the invalid override.
+and tint strength. Height, inter-item spacing, and rounding are feature-scoped:
+at item scope, reject `--area-hub-status-item-height`, `--area-hub-status-gap`,
+`--area-hub-status-border-radius`, and their standard aliases `--feature-height`,
+`--feature-button-spacing`, and `--feature-border-radius`, each with a field
+warning that affects only that override. Feature scope accepts all 15 public
+variables.
 
 #### Public variables
 
@@ -1040,7 +1279,7 @@ All names use the `--area-hub-status-` prefix.
 | `gap`                       | 6 px                                                            | Feature      |
 | `border-radius`             | 999 px, producing fully rounded surfaces                        | Feature      |
 | `icon-size`                 | 18 px                                                           | Feature/item |
-| `font-size`                 | Home Assistant small body size, normally 12 px                  | Feature/item |
+| `font-size`                 | `var(--ha-font-size-s, 12px)`, already scaled by font scale     | Feature/item |
 | `chip-padding`              | 10 px horizontally                                              | Feature/item |
 | `chip-max-width`            | 160 px for whole chips                                          | Feature/item |
 | `active-color`              | Theme primary color                                             | Feature/item |
@@ -1129,8 +1368,15 @@ override resumes the remaining chain.
 
 #### Templates and validation
 
-Reuse the card's template evaluation and validation. Templates in style maps
-produce CSS values only; they do not control visibility, names, icons, or
+Generalize the card's `src/style-vars.ts` into one style-validation module that
+the card and the feature share, rather than writing a second one.
+`prepareStyleVars(entries, schema)` takes a schema per scope: each known
+variable, the CSS property its value is checked against, any extra check, and
+the keys rejected at that scope. The card passes its current 11-property map,
+so its behavior, messages, and tests do not change. The feature passes a
+feature-scope schema and an item-scope schema. `applyStyleVars` is already
+generic and stays shared. Templated values render through the shared renderer
+(SF-05). Templates in style maps produce CSS values only; they do not control visibility, names, icons, or
 actions (template items use their own fields for those). Empty, nullish, failed,
 or invalid results remove the previous local override rather than leaving stale
 styling, and warn about that property. One invalid property must not affect
@@ -1139,29 +1385,39 @@ other styling, items, or the host.
 Validate each public variable's concrete value with one browser check, as AH-13
 does for card variables:
 
-| Variables                                                                          | Checked as                            |
-| ---------------------------------------------------------------------------------- | ------------------------------------- |
-| `active-color`, `active-icon-color`, `inactive-color`, `plain-color`, `text-color` | `color`                               |
-| `neutral-background`                                                               | `background-color`                    |
-| `item-border`                                                                      | `border`                              |
-| `item-height` and `--feature-height`                                               | `height`, positive                    |
-| `icon-size`                                                                        | `width`, positive                     |
-| `font-size`                                                                        | `font-size`, positive                 |
-| `chip-max-width`                                                                   | `max-width`, positive                 |
-| `gap` and `--feature-button-spacing`                                               | `gap`, nonnegative                    |
-| `chip-padding`                                                                     | `padding-inline`, nonnegative         |
-| `border-radius` and `--feature-border-radius`                                      | `border-radius`, nonnegative          |
-| `active-background-opacity`                                                        | A finite number from zero through one |
+| Variables                                                                          | Checked as                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------- |
+| `active-color`, `active-icon-color`, `inactive-color`, `plain-color`, `text-color` | `color`                                 |
+| `neutral-background`                                                               | `background-color`                      |
+| `item-border`                                                                      | `border`                                |
+| `item-height` and `--feature-height`                                               | `height`                                |
+| `icon-size`                                                                        | `width`                                 |
+| `font-size`                                                                        | `font-size`                             |
+| `chip-max-width`                                                                   | `max-width`                             |
+| `gap` and `--feature-button-spacing`                                               | `gap`                                   |
+| `chip-padding`                                                                     | `padding-inline`                        |
+| `border-radius` and `--feature-border-radius`                                      | `border-radius`                         |
+| `active-background-opacity`                                                        | A plain number from 0 through 1 (below) |
+
+Use `CSS.supports` alone for every row but the last. Each of those properties
+forbids negative values, so negatives fail the check. Zero is accepted: it is
+the user's explicit choice, as AH-13 accepts it for the card, and zero inside
+`calc()`, `em`, or `var()` could not be detected anyway.
+`active-background-opacity` must be a plain number from 0 through 1, because
+`CSS.supports("opacity", …)` accepts out-of-range values and a percentage would
+break the `calc(<opacity> * 100%)` in SF-07's background.
 
 Values containing `var()` or other browser-time substitution follow AH-13: they
 are accepted, but a valid result is not guaranteed. Other custom properties pass
-through without a typed check, including unrecognized names under the reserved
-`--area-hub-status-` prefix, so a later release can add variables without
-breaking configurations that already set them.
+through without a typed check at both scopes, including unrecognized names under
+the reserved `--area-hub-status-` prefix, so a later release can add variables
+without breaking configurations that already set them. `--area-hub-status-*`
+values set in the card's own `style_vars` are not checked either, because the
+card validates only its 11 keys; invalid inherited values follow normal CSS
+rules. Document this.
 
-Templated item `style_vars` follow the same update rule as template items
-(SF-05): re-evaluate on every state update, but redraw only when a rendered value
-changes. For state-dependent appearance, document template item fields as the
+Templated `style_vars` follow SF-01's update rule: re-evaluate on every update,
+but redraw only when a resolved value changes. For state-dependent appearance, document template item fields as the
 preferred tool and `style_vars` templates as the advanced option.
 
 ### SF-13 — Visual editor and configuration recovery
@@ -1176,15 +1432,25 @@ editor for this level; track which item is open as the editor's own state.
 
 Build forms with `ha-form` and selectors, as the card editor does, and reuse the
 card's round-trip handling so that opening and saving never writes inferred or
-default values.
+default values. Before rendering, call the shared `ensureCardForm()` so
+`ha-form` is defined; show “Loading editor…” until it finishes, and an error
+message if it fails, as the card editor does. The selectors load their own
+parts. Make the list's move, edit, and delete buttons, the item view's back
+button, and the add buttons native `<button>` elements with Home Assistant
+icons, rather than internal button components, whose names have changed between
+releases.
 
 #### List view
 
 The editor opens on the list view:
 
-1. **Alignment** (Start/End) and **Item height** (SF-09), side by side.
+1. **Alignment** (Start/End) and **Item height** (SF-09), side by side, each
+   with its own warning beneath it.
 2. One row per item, in configured order.
-3. An **Add item** button.
+3. **Add entity item** and **Add template item** buttons.
+4. A **YAML settings** block, shown only when the feature has warnings for
+   fields without a control: feature `style_vars` and unknown or invalid feature
+   keys.
 
 Each row shows:
 
@@ -1195,11 +1461,15 @@ Each row shows:
   stub with no entity yet shows “Entity item”;
 - a summary line: type, “indicator” or “chip,” and short hints such as “hides
   when inactive” or “2 conditions”;
-- a warning icon when the item has any field warning or item diagnostic; and
+- when the item has an item diagnostic, an error icon, and a summary line that
+  reads “Not shown: <reason>” instead;
+- otherwise, when it has field warnings, including those for YAML-only fields, a
+  warning icon labeled with the count, such as “2 warnings” (hints are not
+  counted); and
 - buttons to move the item up, move it down, edit it, and delete it.
 
 Clicking the row or its edit button opens the item view. With no items, show
-“Add an item to get started” above the Add item button. The feature's
+“Add an item to get started” above the add buttons. The feature's
 `getStubConfig` returns `{ type: custom:area-hub-status, items: [] }`.
 
 **Reordering** uses the move up and move down buttons. The first item's up
@@ -1211,7 +1481,7 @@ Home Assistant's internal drag-and-drop component in the first release.
 Assistant's own features list does. The editor dialog's Cancel discards it along
 with any other unsaved change.
 
-**Adding** asks for the type, Entity or Template, saves a stub
+**Adding** uses the Add entity item or Add template item button, saves a stub
 (`{ type: entity }` or `{ type: template }`) at the end of the list, and opens
 its item view. An entity stub has no entity yet; it shows the normal item
 diagnostic until one is picked, rather than being held back from the
@@ -1225,31 +1495,38 @@ leak up.”
 #### Item view
 
 The item view has a back button labeled with the item's resolved name, then a
-**Type** selector, offering Entity and Template only, then that type's fields,
-then any item diagnostic. An item with the reserved `area` type shows its
-diagnostic and no Type selector, so its configuration is preserved untouched.
-Show only fields relevant to the type and current values:
+**Type** selector, offering Entity and Template only, then any item diagnostic,
+then that type's fields, then a **YAML settings** section. The diagnostic comes
+first because it means the item renders nothing. An item with the reserved
+`area` type shows its diagnostic and no Type selector, so its configuration is
+preserved untouched. Show only fields relevant to the type and current values:
 
-| Control               | Entity item                                              | Template item                                |
-| --------------------- | -------------------------------------------------------- | -------------------------------------------- |
-| Entity                | Required picker                                          | Optional picker (exposed as `entity`, SF-05) |
-| Show state as text    | Toggle; on writes `state_content: state`, off removes it | —                                            |
-| Text                  | —                                                        | Template field; empty means indicator        |
-| Active states         | Picker, with the SF-04 default shown                     | —                                            |
-| Active                | —                                                        | Template field                               |
-| Icon                  | Icon picker                                              | Template field                               |
-| Name                  | `entity_name` selector: name parts or custom text        | Template field                               |
-| Color                 | Color picker, labeled per SF-07                          | Template field                               |
-| Hide when inactive    | Toggle, shown for rule items only                        | Toggle, shown when `active` is set           |
-| Tap action            | Action selector, default More-info shown                 | Action selector, default per `entity`        |
-| Visibility conditions | Read-only summary at the end; YAML-only                  | Read-only summary at the end; YAML-only      |
+| Control            | Entity item                                                                                          | Template item                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Entity             | Required picker                                                                                      | Optional picker (exposed as `entity`, SF-05)     |
+| Show state as text | Toggle; on writes `state_content: state`, off removes it                                             | —                                                |
+| Text               | —                                                                                                    | Template field; empty means indicator            |
+| Active states      | Picker, with the SF-04 default shown                                                                 | —                                                |
+| Active             | —                                                                                                    | Template field                                   |
+| Icon               | Icon picker                                                                                          | Template field                                   |
+| Name               | `entity_name` selector: name parts or custom text                                                    | Template field                                   |
+| Color              | Color picker, labeled per SF-07                                                                      | Template field                                   |
+| Hide when inactive | Toggle, shown for rule items only                                                                    | Toggle, shown when `active` is set and not blank |
+| Tap action         | Action selector, default More-info shown                                                             | Action selector, default per `entity`            |
+| YAML settings      | Visibility summary, and warnings for `style_vars` and parts of `tap_action` the selector cannot show | Same                                             |
 
-Show automatic values as placeholders, such as “Automatic” for the icon, the
-resolved entity name for the name, and “on (default for on/off entities)” for
-active states. Never save a placeholder.
+Show automatic values as placeholders, such as “Automatic” for the icon and the
+resolved entity name for the name. Never save a placeholder. Active states
+shows one of three placeholders: the domain default, such as “on (default for
+on/off entities)”; “None (no active styling)” for other domains; or “None: plain
+item (set in YAML)” when the YAML holds `active_states: []`.
 
-Show each field's warning under that field. If the open item is removed or
-reordered through the feature's YAML toggle, return to the list view.
+Show each field's warning under that field. Warnings for fields without a
+control go in the YAML settings section, path-prefixed (see the problem levels under Consistent
+terminology). Warnings are plain text next to what they describe,
+without `role="alert"`: template previews update live, and an alert role would
+announce again on every state change. The card editor's existing alerts are
+unchanged.
 
 **Entity picker:** prioritize entities in the host's area using the editor's
 `context.area_id`. Area Hub Card's editor passes `{ area_id, exclude_entities }`
@@ -1261,7 +1538,10 @@ missing, as in another host, show the normal picker.
 `multiple: true` and `entity_id` set to the item's entity. Both supported
 versions support multiple selection, suggest the entity's known states, and
 accept custom values, which covers states the entity has not reported yet.
-Leave `active_states` unset until the user changes it.
+Leave `active_states` unset until the user changes it. Choosing states writes a
+list of strings; clearing the picker removes the key, restoring the default. An
+`active_states: []` already in YAML is kept until the user picks states; the
+opt-out itself is set in YAML only.
 
 #### Template fields
 
@@ -1271,20 +1551,26 @@ in both supported versions, renders through Home Assistant's server-side Jinja
 engine, which can disagree with `ha-nunjucks`. Under each template field, show
 the feature's own live preview of its rendered result, using the same rendering
 as the dashboard (SF-05), plus that field's warning if any. The preview
-matters because results can differ from Developer Tools (SF-05). Literal values
-entered in these fields are saved as plain strings. Show a short note linking the `ha-nunjucks` function list.
+matters because results can differ from Developer Tools (SF-05). It must make a
+fallback visible: when a field renders empty and uses its default, say so, for
+example “Empty: using the entity's icon,” rather than showing a blank line. For
+`active`, show the resolved value, `true` or `false`, so a template that is
+always `false` because of a misspelled variable is visible while editing.
+Literal values entered in these fields are saved as plain strings; SF-04 says
+how a literal `active` string is read. Show a short note linking the
+`ha-nunjucks` function list.
 
 #### Visibility conditions
 
 The **Hide when inactive** toggle covers the common case. `visibility` conditions
-are YAML-only in the first release. At the end of the item view, show a short
-read-only summary, such as “Shown only when 2 conditions are met,” or “No
+are YAML-only in the first release. In the item view's YAML settings section,
+show a short read-only summary, such as “Shown only when 2 conditions are met,” or “No
 visibility conditions,” with a note to edit them in YAML, plus any condition
 warnings. Preserve the list unchanged through every editor change.
 
 Do not embed Home Assistant's own conditions editor. It is an internal element,
-and its supported shapes differ between the 2026.5.0 baseline and current
-releases. Reconsider a visual conditions editor after the first release.
+and its supported shapes differ between the supported versions. Reconsider a
+visual conditions editor after the first release.
 
 #### Type changes
 
@@ -1294,6 +1580,10 @@ Changing an item's type keeps the common fields (`icon`, `name`, `color`,
 switching back restores them. Dormant fields are allowed by the schema (see
 Configuration recovery). Do not convert fields between types, such as turning
 `state_content: state` into a `text` template; that would be inference.
+
+A kept common field may be invalid for the new type, such as a templated `icon`
+on an entity item (SF-05) or name parts on a template item (SF-10). It shows a
+field warning until edited, and switching back clears the warning.
 
 #### Round trips and recovery
 
@@ -1306,6 +1596,24 @@ defaults, or a guessed repair.
 An invalid item produces an item diagnostic without preventing valid siblings
 or the host from working. An unrepresentable value stays intact with a field
 warning.
+
+**Clearing a control** removes its key. This applies to Entity on template items,
+Icon, Name, Color, Text, Active, Active states, Tap action, and Item height. The
+editor never saves `""` or `null`. Blank values already in YAML keep their
+meaning (`icon: ""` is automatic, `text: ""` is an indicator, and so on) and are
+preserved until the user edits that field. Clearing an entity item's required
+Entity also removes the key, so the item returns to the stub's diagnostic.
+
+**Changes made outside the editor**, such as through the YAML toggle, are
+detected by comparing incoming configuration with what the editor last emitted,
+as the card editor's feature sub-editor does; the editor's own echoes are
+ignored. While an item is open, the editor remembers its index and a JSON
+snapshot of it. On any other change, it returns to the list view if the item
+count changed or the item at the open index no longer matches the snapshot;
+otherwise the open item stays open, so YAML edits to other items do not close
+it. Editing the open item itself in YAML therefore returns to the list, which
+never leaves the user editing a different item than they think. If Home
+Assistant recreates the editor element, it starts on the list view.
 
 ## Normative configuration schema
 
@@ -1320,6 +1628,33 @@ saving inferred or default values.
 - **Preservation:** unknown keys, and fields belonging to the other item type,
   are preserved through editor round trips and ignored (SF-13).
 
+### Value normalization
+
+YAML-mode dashboards read unquoted `on`, `off`, `yes`, and `no` as booleans, and
+every dashboard reads unquoted numbers as numbers. Normalize values as follows;
+none of these rules changes saved YAML.
+
+| Input                                                                                 | Result                                                                                                                                               |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An optional field set to `null`, such as `visibility:` with nothing after it          | Treated as omitted; no warning; value preserved                                                                                                      |
+| A single string where a list of states is expected (`active_states`, `state_content`) | A one-item list, as Home Assistant does for `state_content` and condition `state`                                                                    |
+| A single object in `visibility`, or in a logical condition's `conditions`             | A one-item list (SF-04)                                                                                                                              |
+| A number in `active_states`                                                           | Its string form (`0` becomes `"0"`), as SF-05 does for template fields                                                                               |
+| A number in a condition's `state` or `state_not`                                      | The condition is unusable and skipped, with a warning to quote it; Home Assistant compares without converting, so it would never match there         |
+| A boolean where a state string is expected                                            | Invalid, with a warning such as “YAML read this as true; quote "on" and "off".” Not converted, because `true` could have been `on`, `yes`, or `true` |
+| Any other non-string entry, such as `null` or an object                               | Invalid                                                                                                                                              |
+| One invalid entry in a list                                                           | The whole field is invalid: `active_states` is treated as omitted, `state_content` renders an indicator, and a condition is skipped                  |
+| `active_states: []`                                                                   | Valid: a plain item (SF-04)                                                                                                                          |
+| `state_content: []`                                                                   | Field warning; renders an indicator                                                                                                                  |
+| `visibility` that is a string, number, or boolean                                     | Field warning; visibility is ignored, so the item is shown                                                                                           |
+
+The whole field becomes invalid, rather than losing its bad entries, because
+dropping entries changes what a list means: `[on, unknown]` from a YAML-mode
+dashboard would become `["unknown"]`, active only while unknown. Falling back as
+if omitted is predictable, and for a light written as `[on]` it still gives the
+`["on"]` default. User documentation says to quote `on`, `off`, `yes`, `no`, and
+numeric states.
+
 ### Feature object
 
 | Key           | Type                                    | Required / default  | Contract                                                                                                                                |
@@ -1332,73 +1667,79 @@ saving inferred or default values.
 
 ### Common item fields
 
-| Key                  | Type                                    | Required / default  | Contract                                                                                      |
-| -------------------- | --------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------- |
-| `type`               | `entity` or `template`                  | Required            | `area` is reserved; SF-02                                                                     |
-| `icon`               | String                                  | Optional; automatic | Blank means automatic; template allowed on template items only                                |
-| `name`               | String, or name parts on entity items   | Optional; automatic | Blank means automatic; name parts as on Tile (SF-10); template allowed on template items only |
-| `color`              | String                                  | Optional; automatic | SF-07; template allowed on template items only                                                |
-| `hide_when_inactive` | Boolean                                 | Optional; `false`   | Rule items only; keeps `unknown`, `unavailable`, and missing items visible; SF-04             |
-| `visibility`         | Array of condition objects              | Optional; `[]`      | `state`, `numeric_state`, `and`, `or`, `not`; YAML-only; SF-04                                |
-| `tap_action`         | Action object below                     | Optional; per SF-11 | More-info when the item has an entity, otherwise none                                         |
-| `style_vars`         | Map of custom-property names to strings | Optional; `{}`      | Item scope; SF-12                                                                             |
+| Key                  | Type                                    | Required / default  | Contract                                                                                                                     |
+| -------------------- | --------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `type`               | `entity` or `template`                  | Required            | `area` is reserved; SF-02                                                                                                    |
+| `icon`               | String                                  | Optional; automatic | Blank means automatic; template allowed on template items only                                                               |
+| `name`               | String, or name parts on entity items   | Optional; automatic | Blank means automatic; name parts as on Tile (SF-10); template allowed on template items only                                |
+| `color`              | String                                  | Optional; automatic | Home Assistant theme color name or CSS color, as `computeCssColor` reads it (SF-07); template allowed on template items only |
+| `hide_when_inactive` | Boolean                                 | Optional; `false`   | Rule items only; keeps `unknown`, `unavailable`, and missing items visible; SF-04                                            |
+| `visibility`         | Array of condition objects, or one      | Optional; `[]`      | `state`, `numeric_state`, `and`, `or`, `not`; unusable conditions are skipped; YAML-only; SF-04                              |
+| `tap_action`         | Action object below                     | Optional; per SF-11 | More-info when the item has an entity, otherwise none                                                                        |
+| `style_vars`         | Map of custom-property names to strings | Optional; `{}`      | Item scope; SF-12                                                                                                            |
 
 ### Entity item fields
 
-| Key             | Type                      | Required / default | Contract                                                                                                         |
-| --------------- | ------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `entity`        | Entity ID string          | Required           | `domain.object_id` form; a well-formed ID with no state is “Not found” (SF-06), not a configuration error; SF-03 |
-| `state_content` | String or list of strings | Optional; omitted  | Omitted renders an indicator; `state` renders a chip; other values warn; SF-03                                   |
-| `active_states` | Nonempty array of strings | Optional           | Exact raw-state match; defaults to `["on"]` for on/off domains (SF-04)                                           |
+| Key             | Type                       | Required / default | Contract                                                                                                                 |
+| --------------- | -------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `entity`        | Entity ID string           | Required           | Valid entity ID (`^(\w+)\.(\w+)$`); a valid ID with no state is “Not found” (SF-06), not a configuration error; SF-03    |
+| `state_content` | String or list of strings  | Optional; omitted  | Omitted renders an indicator; `state` renders a chip; other values warn; SF-03                                           |
+| `active_states` | String or array of strings | Optional           | Exact raw-state match; `[]` means plain; omitted means the domain default, `["on"]` for the eight on/off domains (SF-04) |
 
 ### Template item fields
 
-| Key      | Type                                | Required / default | Contract                                                                                                                                    |
-| -------- | ----------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity` | Entity ID string                    | Optional           | Always literal. Template variable, default icon and name, default condition entity, and default More-info target; never availability; SF-05 |
-| `text`   | String, usually a template          | Optional           | Configured renders a chip; omitted or a blank literal renders an indicator; SF-02                                                           |
-| `active` | Template, or boolean `true`/`false` | Optional           | Makes the item a rule item; SF-04                                                                                                           |
+| Key      | Type                                            | Required / default | Contract                                                                                                                                                                                            |
+| -------- | ----------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity` | Entity ID string                                | Optional           | Always literal. Template variable, default icon and name, default condition entity, and default More-info target; never availability; a malformed value is treated as omitted with a warning; SF-05 |
+| `text`   | String, usually a template                      | Optional           | Configured renders a chip; omitted or a blank literal renders an indicator; SF-02                                                                                                                   |
+| `active` | Template, boolean, or the string `true`/`false` | Optional           | Makes the item a rule item; blank means omitted; SF-04                                                                                                                                              |
 
 ### Action object
 
 `tap_action` is an object with required string `action`: `none`, `more-info`,
-`navigate`, or `url`. `more-info` accepts an optional nonempty entity-ID string
-`entity`. `navigate` requires `navigation_path` and `url` requires `url_path`, as
-for the card's own actions. An optional `confirmation` is preserved and passed
-to Home Assistant. Omitting `tap_action` uses the default in SF-11; an
-explicitly empty object is malformed. Fields that do not apply to the chosen
-action, such as `entity` on `none`, are preserved and ignored. A deferred action
-such as `toggle` or `perform-action` is a field warning: the item renders as
-passive and the value is preserved.
+`navigate`, or `url`. `more-info` accepts an optional valid entity ID `entity`.
+`navigate` requires a nonblank `navigation_path` and `url` a nonblank
+`url_path`, as for the card's own actions. An optional `confirmation` is passed
+to Home Assistant without being checked. Omitting `tap_action` uses the default
+in SF-11. Fields that do not apply to the chosen action, such as `entity` on
+`none`, are preserved and ignored. The shared action check (SF-11) reports three
+kinds of problem, each a field warning that renders the item passive and
+preserves the value: **deferred** (`toggle` or `perform-action`), **unknown**
+(any other action string), and **malformed** (not an object, an empty object, a
+missing or blank required path, or an invalid `entity`).
 
 ### Configuration recovery
 
-| Problem                                                      | Recovery / scope                                                                                                            |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Malformed feature object or `items` container                | `setConfig` throws, so the host shows its feature error; preserve saved configuration; host and other features keep working |
-| Invalid `alignment` or `item_height`                         | Field warning; render with Start or automatic height without saving the fallback                                            |
-| Item entry that is not an object, such as a string or `null` | Item diagnostic, never thrown from `setConfig`; preserve the entry; render nothing; siblings keep working                   |
-| Missing or unknown item `type`, including `area`             | Item diagnostic, never thrown from `setConfig`; item renders nothing; siblings keep working                                 |
-| Entity item with a missing or malformed `entity`             | Item diagnostic; item renders nothing                                                                                       |
-| Well-formed `entity` with no state                           | Not a configuration error; SF-06 “Not found” appearance                                                                     |
-| Blank literal template `text`                                | Treated as omitted; the item is an indicator                                                                                |
-| Invalid `active_states`                                      | Field warning; treat as omitted (on/off default or plain item)                                                              |
-| Unsupported `state_content` value                            | Field warning; render an indicator                                                                                          |
-| Invalid `icon`, `name`, or `color`                           | Field warning; fall back for that field only                                                                                |
-| Malformed name parts, or name parts on a template item       | Field warning; use the default name                                                                                         |
-| Template render error                                        | Field warning; SF-05 fallback for that field only                                                                           |
-| Template engine not ready                                    | Template items render nothing until it is ready; entity items are unaffected                                                |
-| Template engine failed to start                              | Item diagnostic “Template engine unavailable” on each template item; render nothing; never show raw template text           |
-| Non-string literal in a templatable field                    | Numbers read as strings; booleans valid only for `active`; otherwise field warning and fallback                             |
-| Non-boolean `hide_when_inactive`                             | Field warning; treat as `false`                                                                                             |
-| `hide_when_inactive` on a plain item                         | Field warning; ignore                                                                                                       |
-| Malformed or unsupported visibility condition                | Field warning; treat that condition as met                                                                                  |
-| Condition with no resolvable entity                          | Field warning; treat that condition as met                                                                                  |
-| Malformed or deferred `tap_action`                           | Field warning; render the item as passive; preserve the value                                                               |
-| Unresolvable More-info target                                | Field warning; render the item as passive                                                                                   |
-| Invalid style map, property, value, or scope                 | Field warning; ignore that override; other styling and items work                                                           |
-| Field belonging to the other item type                       | Preserve as dormant; ignore without a warning                                                                               |
-| Unknown key                                                  | Preserve through editor round trips; no behavior promised                                                                   |
+| Problem                                                                | Recovery / scope                                                                                                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Malformed feature object or `items` container                          | `setConfig` throws, so the host shows its feature error; preserve saved configuration; host and other features keep working                                                |
+| Invalid `alignment` or `item_height`                                   | Field warning; render with Start or automatic height without saving the fallback                                                                                           |
+| Item entry that is not an object, such as a string or `null`           | Item diagnostic, never thrown from `setConfig`; preserve the entry; render nothing; siblings keep working                                                                  |
+| Missing or unknown item `type`, including `area`                       | Item diagnostic, never thrown from `setConfig`; item renders nothing; siblings keep working                                                                                |
+| Entity item with a missing or malformed `entity`                       | Item diagnostic; item renders nothing                                                                                                                                      |
+| Valid `entity` with no state, on either item type                      | Not a configuration error; field warning “Entity not found”; SF-06 “Not found” appearance on entity items, SF-05 defaults on template items                                |
+| Malformed `entity` on a template item                                  | Field warning “Invalid entity ID”; the item behaves as if `entity` were omitted; preserve the value                                                                        |
+| Template syntax in an entity item's `icon`, `name`, or `color`         | Field warning; the field uses its automatic default; preserve the value; never render or display it                                                                        |
+| Blank literal template `text`                                          | Treated as omitted; the item is an indicator                                                                                                                               |
+| Blank literal `active`                                                 | Treated as omitted; the item is plain                                                                                                                                      |
+| Invalid `active` value                                                 | Field warning; render inactive (SF-04)                                                                                                                                     |
+| Invalid `active_states`, `state_content`, or `visibility` value        | Field warning; see Value normalization                                                                                                                                     |
+| Unsupported `state_content` value                                      | Field warning; render an indicator                                                                                                                                         |
+| Invalid `icon`, `name`, or `color`                                     | Field warning; fall back for that field only                                                                                                                               |
+| Malformed name parts, or name parts on a template item                 | Field warning; use the default name                                                                                                                                        |
+| Template render error                                                  | Field warning; SF-05 fallback for that field only                                                                                                                          |
+| Template engine unavailable                                            | Item diagnostic “Template engine unavailable” on each template item; render nothing; re-checked on every update; entity items are unaffected; never show raw template text |
+| Non-string literal in a templatable field                              | Numbers read as strings; booleans valid only for `active`; otherwise field warning and fallback                                                                            |
+| Non-boolean `hide_when_inactive`                                       | Field warning; treat as `false`                                                                                                                                            |
+| `hide_when_inactive` on a plain item                                   | Field warning; ignore                                                                                                                                                      |
+| Unusable visibility condition, including one with no resolvable entity | Field warning; skip that condition (SF-04); preserve it                                                                                                                    |
+| Deferred `tap_action` (`toggle`, `perform-action`)                     | Field warning; render the item as passive; preserve the value                                                                                                              |
+| Unknown `tap_action` action                                            | Field warning; render the item as passive; preserve the value                                                                                                              |
+| Malformed `tap_action`                                                 | Field warning; render the item as passive; preserve the value                                                                                                              |
+| More-info target with no state object, or no target                    | Field warning (“Target not found” when the target has no state); render the item as passive                                                                                |
+| Invalid style map, property, value, or scope                           | Field warning; ignore that override; other styling and items work                                                                                                          |
+| Field belonging to the other item type                                 | Preserve as dormant; ignore without a warning                                                                                                                              |
+| Unknown key                                                            | Preserve through editor round trips; no behavior promised                                                                                                                  |
 
 Do not classify a valid custom icon as invalid merely because it is not in a
 fixed list. Configuration diagnostics are distinct from the SF-06 `?` and `—`
@@ -1488,16 +1829,22 @@ Kitchen, with the status feature at Bottom placement.
 
 Items: `binary_sensor.kitchen_motion`; `binary_sensor.kitchen_leak` with
 `color: red` and `hide_when_inactive: true`; a `light`, a `switch`, and a `lock`
-with no `active_states`; and an entity item with a blank `entity`.
+with no `active_states`; a second `lock` with `color: teal`; a second `switch`
+with `active_states: []` and `color: amber`; and an entity item with a blank
+`entity`.
 
 - Motion on shows a tinted indicator; motion off shows it neutral, in place.
 - The leak item is hidden while dry and appears, tinted red, when wet.
 - Setting the leak sensor `unavailable` shows it neutral with a `?`; removing
-  the entity shows `mdi:link-variant-off` with a `?`, named by its entity ID.
+  the entity shows `mdi:link-variant-off` with a `?`, named by its entity ID,
+  and the editor shows “Entity not found” under its Entity field.
 - Setting it `unknown` shows it neutral with no marker, still visible.
 - Neither item is ever tinted while `unavailable` or missing.
 - A `light` and a `switch` item with no `active_states` are tinted when on and
   neutral when off; a `lock` item with no `active_states` is never tinted.
+- The `lock` with `color: teal` keeps its teal icon accent at `unknown`.
+- The `switch` with `active_states: []` is never tinted, on or off, and shows
+  its amber icon accent.
 - The entity item with a blank `entity` shows an item diagnostic and renders
   nothing.
 - With no `name`, the motion item's label uses Home Assistant's device-and-entity
@@ -1564,6 +1911,9 @@ Twelve items in one feature, in a narrow card.
   rings, in both fixed and automatic Sections rows.
 - A state update keeps the scroll position, and a newly shown item does not
   scroll the row.
+- With Inline placement and three status instances, instances 2 and 3 sit side
+  by side at half width, and each scrolls on its own without widening the
+  other's slot.
 
 ### 6. Sizing (Browser)
 
@@ -1589,8 +1939,7 @@ Twelve items in one feature, in a narrow card.
 - A More-info target that does not exist renders the item passive with
   a field warning, and it becomes interactive when the entity appears.
 - `toggle` warns and renders the item passive.
-- No item tap triggers the card's own tap action, including on Home Assistant's
-  Area Card.
+- No item tap triggers the card's own tap action.
 
 ### 8. Keyboard and assistive technology (Manual)
 
@@ -1599,8 +1948,11 @@ Twelve items in one feature, in a narrow card.
 - The focus ring is fully visible inside each item, including at the scroll
   edges.
 - A screen reader announces “Kitchen status, list, N items,” reads each item's
-  name, result, and any reason once, and reads passive items through their
+  label as SF-10's table gives it, once, and reads passive items through their
   hidden text. Check whether a matching `title` is read twice.
+- A template rule item announces “Active” while tinted and “Inactive”
+  otherwise; an entity item announces its state without either word.
+- With every item hidden, no empty list is announced.
 - In Windows high-contrast mode, active items show a border and inactive items
   do not.
 
@@ -1608,21 +1960,34 @@ Twelve items in one feature, in a narrow card.
 
 - A new feature from the picker starts with `items: []` and the empty-list
   prompt.
-- Add item → Entity appends a stub, opens it, and shows an item diagnostic until
-  an entity is picked.
-- The list shows each item's live icon, name, summary, and a warning icon where
-  needed; move up and down reorder items, with the end buttons dimmed.
+- Add entity item appends a stub, opens it, and shows an item diagnostic at the
+  top of the item view until an entity is picked.
+- The list shows each item's live icon, name, and summary; an item with a
+  diagnostic reads “Not shown: …” with an error icon, and an item with warnings
+  shows “N warnings”. Move up and down reorder items, with the end buttons
+  dimmed.
 - Delete removes an item at once, and the dialog's Cancel restores it.
 - In the item view, defaults appear as placeholders and are not saved;
   Hide when inactive appears only for rule items.
-- A template field shows a live preview and its warning.
+- A template field shows a live preview and its warning; an empty result shows
+  which default is used, and `active` shows `true` or `false`.
+- Clearing each control removes its key; `""` is never written, and an existing
+  `icon: ""` survives an unrelated edit.
+- Picking More info explicitly saves it; leaving the default untouched does not.
+- An invalid item `style_vars` value shows in the item's YAML settings section,
+  and an invalid feature `style_vars` value in the list view's YAML settings
+  block.
 - A template item with neither `entity` nor `name` shows the naming hint, and
   the Name field offers name parts and custom text for entity items.
 - An item with `visibility` conditions shows a read-only summary, and the
   conditions survive editing other fields.
 - Switching an item from Entity to Template and back restores its entity fields
-  and keeps `entity`.
-- Removing the open item through the YAML toggle returns to the list.
+  and keeps `entity`. Switching a template item with a templated `icon` to
+  Entity warns and uses the default icon; switching back renders the template
+  again.
+- Reordering or removing items through the YAML toggle while one is open
+  returns to the list; editing a different item in YAML leaves the open item
+  open.
 - A YAML round trip preserves dormant fields, unknown keys, style maps, and
   unsupported `state_content` values.
 
@@ -1632,19 +1997,34 @@ Twelve items in one feature, in a narrow card.
   render normally; the card does not show its feature error box.
 - A feature whose `items` is not a list shows the card's feature error box, and
   other features and the card keep working.
-- An unsupported visibility condition warns and does not hide its item.
+- An unsupported visibility condition warns and is skipped, so it does not hide
+  its item, including inside `not`.
 - An item whose entity is in the card's `exclude_entities` still shows it.
+- Deleting `window.haNunjucks` after load and changing a state makes template
+  items disappear with the “Template engine unavailable” diagnostic in the
+  editor, while entity items keep working.
 
 ### 11. Installation and hosts (Browser)
 
 - Loading only `area-hub-card.js` registers the card, the feature, and its
-  editor without rendering a card.
-- The feature picker offers Area Hub Status for Area Hub Card and Home
-  Assistant's Area Card, but not for a Tile card.
-- Scenarios 1–10 pass on Home Assistant 2026.5.0 and on the recorded current
-  stable release.
-- On Home Assistant's Area Card, record what works and any limitations; failures
-  do not block release.
+  editor without rendering a card. The test waits for registration
+  (`customElements.whenDefined` and the `customCardFeatures` entry) rather than
+  assuming it is immediate, because the bundle's top-level `await` defers it
+  until the template engine is ready (SF-01).
+- The feature picker offers Area Hub Status for Area Hub Card, but not for a
+  Tile card.
+- Scenarios 1–10 pass on Home Assistant 2026.5.0 and 2026.12.2.
+
+### 12. Native Area Card (Browser, non-blocking)
+
+Host: Home Assistant's Area Card for Kitchen, with a status feature.
+
+- The feature picker offers Area Hub Status.
+- Items render.
+- Item taps, including on passive items and blank row space, do not trigger the
+  card's own action.
+- Record the tested versions, what works, and any limitations. Failures do not
+  block release; SF-01 says how to document them.
 
 ## Decision register
 
@@ -1652,41 +2032,44 @@ Rows follow SF order. **Agreed** decisions are settled for the first release;
 **Open** items would still need a product decision. No items are currently
 Open.
 
-| Topic             | SF    | Decision                                                                                                                                                                                                                                                                                                 |
-| ----------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Naming            | SF-01 | **Agreed:** Area Hub Status, `custom:area-hub-status`, shipped in `dist/area-hub-card.js`.                                                                                                                                                                                                               |
-| Distribution      | SF-01 | **Agreed:** One bundle, one version and resource; no separate feature installation.                                                                                                                                                                                                                      |
-| Other hosts       | SF-01 | **Agreed:** Only `custom:area-hub-card` is required; native Area Card optional and non-blocking.                                                                                                                                                                                                         |
-| Host contract     | SF-01 | **Agreed:** Offered only where the context has an `area_id`; `setConfig` throws only for a malformed feature object; `exclude_entities` ignored; the feature isolates its own clicks.                                                                                                                    |
-| Item model        | SF-02 | **Agreed:** `entity` and `template` item types; `area` reserved. Replaces status/count/value modes and multi-entity sources. A malformed entity ID is a configuration error; a well-formed ID with no state is “Not found.”                                                                              |
-| Presentation      | SF-02 | **Agreed:** Indicator or chip follows configured content (`state_content: state`, or `text`), not a runtime result or a shape selector.                                                                                                                                                                  |
-| Content values    | SF-03 | **Agreed:** `state_content`, named as in Home Assistant's Tile card and badges, accepts a string or list; the first release supports only `state`. Other values warn and render an indicator; template items cover them meanwhile.                                                                       |
-| Active rules      | SF-04 | **Agreed:** Exact raw-state list for entities, defaulting to `["on"]` for on/off domains (`binary_sensor`, `input_boolean`, `switch`, `light`, `fan`, `siren`, `humidifier`, `remote`); `unknown` matches only when listed; `unavailable` and missing never match. Boolean result for template `active`. |
-| Hiding            | SF-04 | **Agreed:** `hide_when_inactive` hides only confirmed-inactive items, keeping `unknown`, `unavailable`, and missing visible; YAML-only `visibility` conditions for everything else.                                                                                                                      |
-| Conditions        | SF-04 | **Agreed:** `state`, `numeric_state`, `and`, `or`, `not`, evaluated as Home Assistant's frontend does, except literal state values and met-if-unsupported.                                                                                                                                               |
-| Templates         | SF-05 | **Agreed:** Render through the card's shared `renderTemplateValue` (escaping off, extended with an `entity` context); render nothing until the engine is ready; re-render on every update but redraw only on change; `entity` supplies the variable, identity, and defaults; no availability marker.     |
-| Availability      | SF-06 | **Agreed:** `unknown` is a state with no marker, shown as Home Assistant's text; `unavailable` and missing get `?` or `—` and are never active.                                                                                                                                                          |
-| Colors            | SF-07 | **Agreed:** Only active items are tinted; plain-item color is an icon accent; chip text stays primary except for the unavailable `—`.                                                                                                                                                                    |
-| Alignment         | SF-08 | **Agreed:** Start by default, selectable End, following reading direction; no Center.                                                                                                                                                                                                                    |
-| Overflow          | SF-08 | **Agreed:** Horizontal scroll with End alignment via auto margin; thin scrollbar only while overflowing; no edge cue or scroll buttons.                                                                                                                                                                  |
-| Chip width        | SF-08 | **Agreed:** Chips cap at 160 px including icon and padding, with an ellipsis; full text stays in the label and tooltip.                                                                                                                                                                                  |
-| Density           | SF-09 | **Agreed:** 32 px items, 18 px icons, HA small text, 10 px chip padding, 6 px gap. Internal icon/text gap remains for visual review.                                                                                                                                                                     |
-| Targets           | SF-09 | **Agreed:** Visible shape is the target; 24 × 24 px floor only below that size. Replaces the 40 × 40 px target contract.                                                                                                                                                                                 |
-| Height precedence | SF-09 | **Agreed:** `item_height` first, then feature `style_vars`, then inherited, then 32 px; editor warns when a style height is ignored.                                                                                                                                                                     |
-| Accessibility     | SF-10 | **Agreed:** Match HA built-in features: row as a named list, buttons with labels, hidden-text labels for passive items, inset focus ring, forced-colors border, native tooltips, logical properties.                                                                                                     |
-| Focus management  | SF-10 | **Agreed:** No custom focus recovery or row Tab stop; rely on HA dialog focus and native scroll-into-view.                                                                                                                                                                                               |
-| Identity          | SF-10 | **Agreed:** Icons via `ha-state-icon`; entity names via `formatEntityName`, with `name` as a string or Tile-style name parts on entity items; `mdi:link-variant-off` for not found and `mdi:information-outline` for template items without `entity`; a naming hint for unnamed template items.          |
-| Localization      | SF-10 | **Agreed:** Home Assistant's text where Home Assistant owns the string; the feature's own strings in English for the first release, as the card does.                                                                                                                                                    |
-| Tap actions       | SF-11 | **Agreed:** More-info by default when an item has an entity; `none`, `more-info`, `navigate`, `url`; dispatched via `hass-action`. State-changing actions deferred.                                                                                                                                      |
-| Style API         | SF-12 | **Agreed:** Feature/item style maps and 15 public variables, inheritable from themes and card `style_vars`; adds `active-icon-color`, `neutral-background`, `item-border`; drops `secondary-text-color`; renames `value-color` to `plain-color`.                                                         |
-| Editor structure  | SF-13 | **Agreed:** List view and item view built by the feature; move up/down buttons; immediate delete; stub on add; no duplicate or drag in the first release.                                                                                                                                                |
-| Template editing  | SF-13 | **Agreed:** `template` selector with a live preview and warning per field; fields are never converted when an item's type changes.                                                                                                                                                                       |
-| Visibility editor | SF-13 | **Agreed:** Hide when inactive toggle only; conditions YAML-only with a read-only summary. No embedded HA conditions editor.                                                                                                                                                                             |
+| Topic               | SF    | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Naming              | SF-01 | **Agreed:** Area Hub Status, `custom:area-hub-status`, shipped in `dist/area-hub-card.js`.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Distribution        | SF-01 | **Agreed:** One bundle, one version and resource; no separate feature installation.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Other hosts         | SF-01 | **Agreed:** Only `custom:area-hub-card` is required; native Area Card optional and non-blocking (scenario 12). The feature is offered there too, since `isSupported` cannot tell the hosts apart; failures are documented, not hidden by host detection.                                                                                                                                                                                                                   |
+| Host contract       | SF-01 | **Agreed:** Offered only where the context has an `area_id`; `setConfig` throws only for a malformed feature object; `exclude_entities` ignored; the feature isolates its own clicks; registered once even if the resource loads twice.                                                                                                                                                                                                                                    |
+| Updates             | SF-01 | **Agreed:** No dependency tracking; every `hass`, configuration, or context change recomputes each item's resolved view, and only changed items redraw. No timers.                                                                                                                                                                                                                                                                                                         |
+| Item model          | SF-02 | **Agreed:** Single-entity `entity` and `template` item types; `area` reserved. A malformed entity ID is an item diagnostic on entity items and a field warning on template items (treated as omitted); a valid ID with no state is “Not found,” with an “Entity not found” field warning.                                                                                                                                                                                  |
+| Presentation        | SF-02 | **Agreed:** Indicator or chip follows configured content (`state_content: state`, or `text`), not a runtime result or a shape selector.                                                                                                                                                                                                                                                                                                                                    |
+| Diagnostics         | —     | **Agreed:** Problems are `{ level, path, message }` with card-style paths; field warnings appear under their control or in a YAML settings section; item diagnostics appear first in the item view and as “Not shown” in the list; no `role="alert"`.                                                                                                                                                                                                                      |
+| Value normalization | —     | **Agreed:** Null means omitted; single values become one-item lists; numbers in `active_states` become strings; booleans where a state is expected are invalid with a quoting warning; one invalid entry invalidates the whole field.                                                                                                                                                                                                                                      |
+| Content values      | SF-03 | **Agreed:** `state_content`, named as in Home Assistant's Tile card and badges, accepts a string or list; the first release supports only `state`. Other values warn and render an indicator; template items cover them meanwhile.                                                                                                                                                                                                                                         |
+| Active rules        | SF-04 | **Agreed:** Exact raw-state list for entities; omitted defaults to `["on"]` for exactly eight on/off domains (`binary_sensor`, `input_boolean`, `switch`, `light`, `fan`, `siren`, `humidifier`, `remote`), a closed list; `active_states: []` opts out to a plain item (YAML only); `unknown` matches only when listed; `unavailable` and missing never match. Template `active` accepts a boolean result, or the string `true`/`false` in any case; blank means no rule. |
+| Hiding              | SF-04 | **Agreed:** `hide_when_inactive` hides only confirmed-inactive items, keeping `unknown`, `unavailable`, and missing visible; YAML-only `visibility` conditions for everything else.                                                                                                                                                                                                                                                                                        |
+| Conditions          | SF-04 | **Agreed:** `state`, `numeric_state`, `and`, `or`, `not`, evaluated as Home Assistant's frontend does (including `Number()` parsing), except literal state values. Conditions Home Assistant could not evaluate usefully are skipped with a warning, at any depth, and a group left with no usable children is skipped too.                                                                                                                                                |
+| Templates           | SF-05 | **Agreed:** Render through the card's shared `renderTemplateValue` (escaping off, extended with an `entity` context); show the “Template engine unavailable” diagnostic while the shared environment is missing, re-checked on every update; recompute on every update but redraw only on change; `entity` supplies the variable, identity, and defaults; no availability marker.                                                                                          |
+| Availability        | SF-06 | **Agreed:** `unknown` is an ordinary state with no marker, shown as Home Assistant's text; `unavailable` and missing get `?` or `—` and are never active. Appearance resolves availability first, then the active rule, then plain; not found overrides an explicit icon on entity items.                                                                                                                                                                                  |
+| Colors              | SF-07 | **Agreed:** Only active items are tinted; plain-item color is an icon accent; chip text stays primary except for the unavailable `—`. `color` follows Home Assistant's `computeCssColor`: theme color names map to theme variables, anything else must be a valid CSS color.                                                                                                                                                                                               |
+| Alignment           | SF-08 | **Agreed:** Start by default, selectable End, following reading direction; no Center.                                                                                                                                                                                                                                                                                                                                                                                      |
+| Overflow            | SF-08 | **Agreed:** Horizontal scroll with End alignment via auto margin; thin scrollbar only while overflowing; no edge cue or scroll buttons.                                                                                                                                                                                                                                                                                                                                    |
+| Chip width          | SF-08 | **Agreed:** Chips cap at 160 px including icon and padding, with an ellipsis; full text stays in the label and tooltip.                                                                                                                                                                                                                                                                                                                                                    |
+| Density             | SF-09 | **Agreed:** 32 px items, 18 px icons, HA small text, 10 px chip padding, 6 px gap. Internal icon/text gap remains for visual review.                                                                                                                                                                                                                                                                                                                                       |
+| Targets             | SF-09 | **Agreed:** Visible shape is the target; 24 × 24 px floor only below that size.                                                                                                                                                                                                                                                                                                                                                                                            |
+| Height precedence   | SF-09 | **Agreed:** `item_height` first, then feature `style_vars`, then inherited, then 32 px; when `item_height` is set, style resolution drops feature-local height values and the editor warns that they are ignored.                                                                                                                                                                                                                                                          |
+| Accessibility       | SF-10 | **Agreed:** Match HA built-in features: row as a named list (no list role when empty), buttons with labels, hidden-text labels for passive items, labels per SF-10's table with “Active” or “Inactive” on template rule items, two-tone inset focus ring, forced-colors border, native tooltips, logical properties.                                                                                                                                                       |
+| Focus management    | SF-10 | **Agreed:** No custom focus recovery or row Tab stop; rely on HA dialog focus and native scroll-into-view.                                                                                                                                                                                                                                                                                                                                                                 |
+| Identity            | SF-10 | **Agreed:** Icons via `ha-state-icon`; entity names via `formatEntityName`, with `name` as a string or Tile-style name parts on entity items; `mdi:link-variant-off` for not found and `mdi:information-outline` for template items without `entity`; a naming hint for unnamed template items.                                                                                                                                                                            |
+| Localization        | SF-10 | **Agreed:** Home Assistant's text where Home Assistant owns the string; the feature's own strings in English for the first release, as the card does.                                                                                                                                                                                                                                                                                                                      |
+| Tap actions         | SF-11 | **Agreed:** More-info by default when an item has an entity; `none`, `more-info`, `navigate`, `url`; dispatched via `hass-action`. Validated by a shared, non-throwing check that the card also uses with its own unchanged action list. State-changing actions deferred.                                                                                                                                                                                                  |
+| Style API           | SF-12 | **Agreed:** Feature and item style maps and the 15 public variables in SF-12, inheritable from themes and card `style_vars`; validated by the card's generalized style module with a schema per scope.                                                                                                                                                                                                                                                                     |
+| Editor structure    | SF-13 | **Agreed:** List view and item view built by the feature; Add entity item and Add template item buttons; native buttons for list controls; move up/down buttons; immediate delete; stub on add; no duplicate or drag in the first release. External changes return to the list unless the open item is untouched; clearing a control removes its key.                                                                                                                      |
+| Template editing    | SF-13 | **Agreed:** `template` selector with the feature's own live preview, which shows fallbacks and the resolved `active` value, and a warning per field; fields are never converted when an item's type changes.                                                                                                                                                                                                                                                               |
+| Visibility editor   | SF-13 | **Agreed:** Hide when inactive toggle only; conditions YAML-only with a read-only summary. No embedded HA conditions editor.                                                                                                                                                                                                                                                                                                                                               |
 
 ## Implementation checks and visual tuning
 
 Pre-implementation API questions were answered from Home Assistant's frontend
-source at the 2026.5.0 baseline and release 20261125.6, and the answers are
+source at both supported versions (frontend `20260429.3` and `20261125.5`), and the answers are
 written into SF-01 (`isSupported`, `getStubConfig`) and SF-13 (editor
 `context`, the `state` selector with `multiple`, and the `template` selector's
 `preview`). The rows below remain. Rendering, interaction, and assistive
@@ -1697,19 +2080,50 @@ done, not repeated here.
 
 Starting values to settle by eye in light and dark themes; none adds a setting.
 
-| Item              | Starting value and what to check                                                 |
-| ----------------- | -------------------------------------------------------------------------------- |
-| Internal chip gap | 4 px between icon and text; check density and font scaling                       |
-| Neutral surface   | An 8% mix; check readability in light and dark, including with an `item-border`  |
-| Marker geometry   | About 10 px; check contrast and containment with custom icons and size overrides |
+| Item              | Starting value and what to check                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Internal chip gap | 4 px between icon and text; check density and font scaling                                         |
+| Neutral surface   | An 8% mix; check readability in light and dark, including with an `item-border`                    |
+| Marker geometry   | About 10 px; check contrast and containment with custom icons and size overrides                   |
+| Focus ring        | The two-tone ring in SF-10; check it on neutral, tinted, and solid active items, in light and dark |
 
 ### Risks to measure
 
-| Risk                  | Pass condition                                                                                                                                                                                                                                                                                                                  | If it fails                                                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Template update cost  | With 30 template items and frequent state updates, no feature update takes more than 16 ms on a mid-range desktop and the dashboard scrolls smoothly                                                                                                                                                                            | Cache compiled templates, or re-render only when an entity a template reads changes                                                                    |
-| Shared engine version | With a newer `ha-nunjucks` loaded first by another card, template items and the card's `style_vars` still render without escaping; record the versions tested. `renderTemplateValue` relies on package internals: the environment's `opts`, deriving a copy of the environment, the shared `hass` slot, and the `_states` shape | Document the conflict and the tested versions; adapt `renderTemplateValue` to the new internals; do not bundle a private engine without a new decision |
-| Registry timing       | A template using an area or label helper corrects itself on the first state update after startup                                                                                                                                                                                                                                | Document the delay and a workaround, such as referencing a frequently updating entity                                                                  |
+| Risk                  | Pass condition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | If it fails                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Template update cost  | With 30 mixed items (entity items, template items, and items with conditions) and frequent state updates, no feature update takes more than 16 ms on a mid-range desktop and the dashboard scrolls smoothly                                                                                                                                                                                                                                                                                        | Cache compiled templates first; add selective dependency tracking only if measurement still fails                                                      |
+| Shared engine version | With a newer `ha-nunjucks` loaded first by another card, template items and the card's `style_vars` still render without escaping; record the versions tested. `renderTemplateValue` relies on package internals: the environment's `opts`, deriving a copy of the environment, the shared `hass` slot, and the `_states` shape. A newer copy that fails to start deletes `window.haNunjucks` for every card, including this one; SF-05's readiness rule shows the diagnostic rather than raw text | Document the conflict and the tested versions; adapt `renderTemplateValue` to the new internals; do not bundle a private engine without a new decision |
+| Registry timing       | A template using an area or label helper corrects itself on the first state update after startup                                                                                                                                                                                                                                                                                                                                                                                                   | Document the delay and a workaround, such as referencing a frequently updating entity                                                                  |
+
+### Suggested module layout
+
+This layout is a starting point, not a requirement; merge or split modules under
+the repository's AGENTS.md rules. The pure modules hold the logic the unit tests
+in the Definition of done exercise, with no dependence on Lit or the DOM.
+
+Shared with the card:
+
+| Module                   | Purpose                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| `src/action-config.ts`   | The non-throwing action check (SF-11)                                                      |
+| `src/entity-id.ts`       | The entity-ID check (SF-03)                                                                |
+| `src/theme-color.ts`     | Theme color names and `computeCssColor`-style resolution (SF-07)                           |
+| `src/style-vars.ts`      | Generalized, with a schema per scope (SF-12)                                               |
+| `src/template-render.ts` | Gains the `entity` context and the extracted result-interpretation function (SF-04, SF-05) |
+
+The feature, in `src/status/`:
+
+| Module                                            | Purpose                                                              |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| `config.ts`                                       | Parsing, value normalization, and diagnostics                        |
+| `conditions.ts`                                   | Visibility evaluation (SF-04)                                        |
+| `appearance.ts`                                   | Active rules and the appearance order (SF-04, SF-06, SF-07)          |
+| `template-fields.ts`                              | Template field rendering and fallbacks (SF-05)                       |
+| `item-view.ts`                                    | The resolved item view, labels, and change comparison (SF-01, SF-10) |
+| `editor-model.ts`                                 | Pure editor logic: open item, clearing, type changes, summaries      |
+| `area-hub-status.ts`, `area-hub-status-editor.ts` | The Lit elements and registration                                    |
+
+Tests mirror this layout in `tests/status/`.
 
 ## Definition of done
 
@@ -1724,17 +2138,37 @@ scenarios are satisfied with `custom:area-hub-card`, with this evidence:
    - SF-05 template fields and fallbacks;
    - SF-06 availability states;
    - SF-09 height precedence;
-   - SF-11 default actions and More-info targets;
-   - SF-12 appearance precedence and the validation table; and
-   - the Configuration recovery table.
+   - SF-06 appearance resolution, including `unknown`, `unavailable`, and
+     missing crossed with rule-listed, rule-unlisted, plain, and colored plain
+     items;
+   - SF-07 color values;
+   - SF-10 identity defaults and the label table;
+   - SF-11 default actions, More-info targets, and each kind of action problem;
+   - SF-12 appearance precedence, the validation table, and item-scope
+     rejections;
+   - Value normalization and the Configuration recovery table, including each
+     diagnostic's level and path.
 
-   Also cover identity defaults (SF-10), type changes and non-destructive editor
-   round trips (SF-13), and state changes over time, not only single snapshots.
+   Also cover:
+   - type changes and non-destructive editor round trips (SF-13), including the
+     open-item and clearing rules;
+   - state changes over time, not only single snapshots, including SF-01's
+     update rule (a `hass` update that changes nothing redraws nothing);
+   - `isSupported` (true with `area_id`; false with only `entity_id` or an
+     empty context) and registering once when the resource loads twice;
+   - a component test that renders the feature alone and checks that clicks on
+     an interactive item, a passive item, an item whose action is `none`, and
+     blank row space never reach a listener on its parent;
+   - the three typo kinds in SF-05, so an `ha-nunjucks` upgrade that changes
+     them is noticed; and
+   - the card's unchanged behavior: its existing action tests (it still rejects
+     `more-info` and accepts `perform-action`) and `style_vars` tests pass
+     unchanged.
 
 2. **Browser scenarios:** Acceptance scenarios 1–7 and 9–11 pass in the Home
-   Assistant harness on 2026.5.0 and a recorded current stable release. Also
-   cover Bottom and Inline placement, Masonry intrinsic height, and light and
-   dark themes.
+   Assistant harness on 2026.5.0 and 2026.12.2. Also cover Bottom and Inline
+   placement, Masonry intrinsic height, and light and dark themes. Scenario 12
+   is run and its outcome recorded; its failures do not block completion.
 3. **Manual checks:** Scenario 8 passes with a real screen reader and Windows
    high-contrast mode. Check touch scrolling and tapping on a representative
    mobile browser, and confirm once by hand that More-info returns focus to its
@@ -1746,8 +2180,15 @@ scenarios are satisfied with `custom:area-hub-card`, with this evidence:
    from Home Assistant, styling scope and precedence, theme inheritance, and host
    support. Include the template engine notes from SF-05: Nunjucks rather than
    Jinja, the `ha-nunjucks` function list, differences from Developer Tools users
-   are likely to hit, registry helpers after startup, and the shared engine
-   version.
+   are likely to hit, registry helpers after startup, typos, and the shared
+   engine version. Also document YAML-mode quoting, Bottom versus Inline slots
+   for multiple instances (SF-08), and the native Area Card result.
+
+   Put the user documentation in a new “Area Hub Status feature” section of
+   `docs/configuration.md`, with a sentence and link in `README.md`. Add a
+   status feature section to `docs/visual-acceptance-checklist.md` and record a
+   run of it.
+
 5. **Repository gates:** Pass `npm run typecheck`, `npm run lint`,
    `npm run format:check`, `npm test`, and `npm run build`, and run affected
    Home Assistant harness checks. Record tested versions and outcomes.
@@ -1817,10 +2258,11 @@ one-line reason where it helps and point here. Items fall into three groups:
 ### Host issue resolved during review
 
 **Resolved:** card `style_vars` templates were HTML-escaped by the shared
-`ha-nunjucks` environment, and raw template text reached validation while the
-engine was starting. Commit `0abb019` fixed both in the shared
-`src/template-render.ts`, which renders with escaping turned off and skips
-templates until the engine is ready. Its commit records browser coverage on Home
+`ha-nunjucks` environment, and raw template text reached validation when no
+shared environment existed, because the package then returns the template text
+unrendered. Commit `0abb019` fixed both in the shared `src/template-render.ts`,
+which renders with escaping turned off and skips templates when there is no
+environment. Its commit records browser coverage on Home
 Assistant 2026.5.0 and 2026.12.2. SF-05 reuses that code.
 
 - [Area Hub Card baseline requirements](card-requirements.md): secondary
@@ -1830,7 +2272,7 @@ Assistant 2026.5.0 and 2026.12.2. SF-05 reuses that code.
   context, registration, event isolation, and sizing conventions. Verify APIs
   against the 2026.5.0 baseline and a current release.
 - [Home Assistant feature container, baseline](https://github.com/home-assistant/frontend/blob/20260429.3/src/panels/lovelace/card-features/hui-card-features.ts)
-  and [release 20261125.6](https://github.com/home-assistant/frontend/blob/20261125.6/src/panels/lovelace/card-features/hui-card-features.ts):
+  and [2026.12.2 (`20261125.5`)](https://github.com/home-assistant/frontend/blob/20261125.5/src/panels/lovelace/card-features/hui-card-features.ts):
   local 42 px height and 12 px spacing defaults.
 - Home Assistant frontend custom feature registration
   ([`lovelace_custom_cards.ts`](https://github.com/home-assistant/frontend/blob/20260429.3/src/data/lovelace_custom_cards.ts)),
@@ -1840,15 +2282,16 @@ Assistant 2026.5.0 and 2026.12.2. SF-05 reuses that code.
   ([`hui-element-editor.ts`](https://github.com/home-assistant/frontend/blob/20260429.3/src/panels/lovelace/editor/hui-element-editor.ts)),
   and selectors
   ([`selector.ts`](https://github.com/home-assistant/frontend/blob/20260429.3/src/data/selector.ts)),
-  checked at the baseline and release 20261125.6 for SF-01 and SF-13. The
+  checked at both supported versions for SF-01 and SF-13. The
   relevant parts are the same in both.
 - [Home Assistant dashboard visibility conditions](https://www.home-assistant.io/dashboards/conditional/):
   the condition shape reused by `visibility`.
 - Home Assistant frontend `validate-condition.ts`,
   [baseline](https://github.com/home-assistant/frontend/blob/20260429.3/src/panels/lovelace/common/validate-condition.ts)
-  and [release 20261125.6](https://github.com/home-assistant/frontend/blob/20261125.6/src/panels/lovelace/common/validate-condition.ts):
+  and [2026.12.2 (`20261125.5`)](https://github.com/home-assistant/frontend/blob/20261125.5/src/panels/lovelace/common/validate-condition.ts):
   the evaluation rules summarized in SF-04. `state` and `numeric_state` evaluate
-  identically in both; the later release also accepts `entity_id`.
+  identically in both; the later release also accepts `entity_id` and a single
+  object for `conditions`.
 - [WCAG 2.2 target size (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html):
   the 24 × 24 px floor used in SF-09.
 - [ha-nunjucks](https://github.com/Nerwyn/ha-nunjucks): the frontend template
