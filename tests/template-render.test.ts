@@ -2,6 +2,7 @@
 import { afterAll, expect, it, vi } from "vitest";
 
 vi.unmock("../src/template-render");
+vi.unmock("ha-nunjucks");
 // The real package polls for a connected HA root. These renderer tests exercise
 // its environment directly without starting a Home Assistant connection.
 vi.hoisted(() => vi.useFakeTimers());

@@ -12,6 +12,10 @@ import {
 } from "./entity-fields";
 import type { Problem } from "./problems";
 import { type TapConfig, parseTapAction } from "./tap-action";
+import {
+  type TemplateItemConfig,
+  parseTemplateItem,
+} from "./template-item-config";
 import { parseHideWhenInactive, parseVisibility } from "./visibility-config";
 
 export const statusFeatureType = "custom:area-hub-status";
@@ -46,7 +50,7 @@ export interface RejectedItem {
   problems: Problem[];
 }
 
-export type ItemConfig = EntityItemConfig | RejectedItem;
+export type ItemConfig = EntityItemConfig | TemplateItemConfig | RejectedItem;
 
 export interface StatusConfig {
   alignment: Alignment;
@@ -137,13 +141,7 @@ function parseItem(raw: unknown, index: number): ItemConfig {
     case "entity":
       return parseEntityItem(raw, index);
     case "template":
-      // Template items are a later part of the feature; render nothing rather
-      // than show raw template text.
-      return rejected(
-        index,
-        `${base}.type`,
-        "template items are not supported yet",
-      );
+      return parseTemplateItem(raw, index);
     case undefined:
     case null:
       return rejected(

@@ -448,3 +448,197 @@ test("hides inactive rule items and applies visibility conditions as states chan
     await setFixtureState(page, "on");
   }
 });
+
+const featureProblems = (feature: Locator) =>
+  feature.evaluate(
+    (element) =>
+      (
+        element as unknown as {
+          row: { problems: { level: string; path: string; message: string }[] };
+        }
+      ).row.problems,
+  );
+
+test("renders template items, falls back per field, and follows states", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // Poll every frame from the first paint: a raw template must never show,
+  // even briefly, in an item's text or tooltip.
+  await page.addInitScript(() => {
+    const seen = window as unknown as { rawTemplateSeen?: boolean };
+    const scan = () => {
+      for (const element of document.querySelectorAll("area-hub-status")) {
+        const root = element.shadowRoot;
+        if (!root) continue;
+        const titles = [...root.querySelectorAll("[title]")].map((node) =>
+          node.getAttribute("title"),
+        );
+        if ([root.textContent, ...titles].join(" ").includes("{{"))
+          seen.rawTemplateSeen = true;
+      }
+      requestAnimationFrame(scan);
+    };
+    scan();
+  });
+  const feature = await showStatus(page, {
+    items: [
+      {
+        type: "template",
+        name: "Open lights",
+        text: "{{ (1 if is_state('light.harness_light', 'on') else 0) + (1 if is_state('switch.harness_switch', 'on') else 0) }}",
+        active:
+          "{{ is_state('light.harness_light', 'on') or is_state('switch.harness_switch', 'on') }}",
+        tap_action: { action: "more-info", entity: "switch.harness_switch" },
+      },
+      {
+        type: "template",
+        entity: "sensor.harness_temperature_a",
+        text: "{{ state_translated(entity) }}",
+      },
+      entityItem("sensor.harness_temperature_a", { state_content: "state" }),
+      { type: "template", name: '{{ "Tom & Jerry\'s" }}' },
+      {
+        type: "template",
+        name: "Broken",
+        text: "{{ nope('x') }}",
+        icon: "mdi:flash",
+        active: true,
+      },
+      { type: "template", name: "Yes", active: "yes" },
+    ],
+  });
+  try {
+    await setFixtureState(page, "on");
+    const chip = (index: number) =>
+      items(feature).nth(index).locator(".chip-text");
+    await expect(chip(0)).toHaveText("2");
+    await expect(items(feature).nth(0)).toHaveClass(/active/);
+    await expect(items(feature).nth(0).locator(".marker")).toHaveCount(0);
+
+    // The same text, with units, as an entity chip for the same sensor.
+    await expect(chip(1)).toHaveText(/°C$/);
+    expect(await chip(1).textContent()).toBe(await chip(2).textContent());
+
+    // Entity characters come through as typed, not as HTML entities.
+    await expect(items(feature).nth(3)).toHaveAttribute(
+      "title",
+      "Tom & Jerry's",
+    );
+
+    // A broken text template falls back to a dash; icon and rule still work.
+    await expect(chip(4)).toHaveText("—");
+    await expect(items(feature).nth(4)).toHaveClass(/active/);
+    await expect(items(feature).nth(4).locator("ha-icon")).toBeVisible();
+
+    // An unusable active value renders inactive.
+    await expect(items(feature).nth(5)).toHaveClass(/inactive/);
+    const problems = await featureProblems(feature);
+    expect(
+      problems.map((problem) => [problem.level, problem.path]).sort(),
+    ).toEqual([
+      ["warning", "items[4].text"],
+      ["warning", "items[5].active"],
+    ]);
+
+    // The count and tint follow states although neither is the item's entity.
+    await page.evaluate(async () => {
+      const { hass } = document.querySelector(
+        "home-assistant",
+      ) as HTMLElement & {
+        hass: {
+          callService(d: string, s: string, data: object): Promise<unknown>;
+        };
+      };
+      await hass.callService("input_boolean", "turn_off", {
+        entity_id: "input_boolean.harness_light",
+      });
+    });
+    await expect(chip(0)).toHaveText("1");
+    await expect(items(feature).nth(0)).toHaveClass(/active/);
+    await setFixtureState(page, "off");
+    await expect(chip(0)).toHaveText("0");
+    await expect(items(feature).nth(0)).toHaveClass(/inactive/);
+
+    // The tap action's own target opens, not the item's (absent) entity.
+    await items(feature).nth(0).locator("button").click();
+    await expect(moreInfo(page)).toBeVisible();
+    await expect(page.locator("ha-more-info-dialog")).toContainText(
+      /Harness Switch/i,
+    );
+    await closeMoreInfo(page);
+
+    expect(
+      await page.evaluate(
+        () =>
+          (window as never as { rawTemplateSeen?: boolean }).rawTemplateSeen,
+      ),
+    ).toBeFalsy();
+    expect(errors).toEqual([]);
+  } finally {
+    await setFixtureState(page, "on");
+  }
+});
+
+test("registers the feature only after the template engine has started", async ({
+  page,
+}) => {
+  // ha-nunjucks finishes startup, setting its formatters, only after Home
+  // Assistant connects. Record whether that had happened at the moment the
+  // feature element was defined.
+  await page.addInitScript(() => {
+    const record = window as unknown as { engineReadyAtDefine?: boolean };
+    const define = customElements.define.bind(customElements);
+    customElements.define = (name, ...rest) => {
+      if (name === "area-hub-status")
+        record.engineReadyAtDefine = Boolean(
+          (window as unknown as { haNunjucks?: { numberFormat?: unknown } })
+            .haNunjucks?.numberFormat,
+        );
+      define(name, ...rest);
+    };
+  });
+  const feature = await showStatus(page, {
+    items: [{ type: "template", text: "{{ 1 + 1 }}" }],
+  });
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { engineReadyAtDefine?: boolean })
+          .engineReadyAtDefine,
+    ),
+  ).toBe(true);
+  await expect(items(feature).first().locator(".chip-text")).toHaveText("2");
+});
+
+test("template items disappear with a diagnostic when the engine is removed, and entity items keep working", async ({
+  page,
+}) => {
+  const feature = await showStatus(page, {
+    items: [
+      entityItem("light.harness_light"),
+      { type: "template", text: "{{ 1 + 1 }}", active: true },
+    ],
+  });
+  try {
+    await setFixtureState(page, "on");
+    await expect(items(feature)).toHaveCount(2);
+    await page.evaluate(() => {
+      delete (window as unknown as { haNunjucks?: unknown }).haNunjucks;
+    });
+    await setFixtureState(page, "off");
+    await expect(items(feature)).toHaveCount(1);
+    await expect(items(feature).first()).toHaveClass(/inactive/);
+    await expect(feature).not.toContainText("{{");
+    expect(await featureProblems(feature)).toEqual([
+      {
+        level: "diagnostic",
+        path: "items[1]",
+        message: "Template engine unavailable",
+      },
+    ]);
+  } finally {
+    await setFixtureState(page, "on");
+  }
+});

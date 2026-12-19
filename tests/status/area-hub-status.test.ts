@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AreaHubStatus } from "../../src/status/area-hub-status";
+import {
+  interpretTemplateResult,
+  renderTemplateValue,
+} from "../../src/template-render";
 import { makeHass, stateObject, type FixtureState } from "./hass-fixture";
 
 beforeAll(async () => {
@@ -434,6 +438,49 @@ describe("chips", () => {
       true,
       false,
     ]);
+  });
+});
+
+describe("template items", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("renders a chip and follows its template across updates, and drops it with the engine", async () => {
+    vi.stubGlobal("haNunjucks", { env: {} });
+    let count = "2";
+    vi.mocked(renderTemplateValue).mockImplementation((_hass, template) =>
+      interpretTemplateResult(template.includes("active") ? "true" : count),
+    );
+    const { element, hass } = await mount(
+      {
+        items: [
+          {
+            type: "template",
+            name: "Open windows",
+            text: "{{ count }}",
+            active: "{{ active }}",
+          },
+        ],
+      },
+      [],
+    );
+    const [item] = items(element);
+    expect(item?.classList.contains("chip")).toBe(true);
+    expect(item?.classList.contains("active")).toBe(true);
+    expect(item?.querySelector(".chip-text")?.textContent).toBe("2");
+    expect(item?.querySelector(".marker")).toBeNull();
+    expect(labelOf(item)).toBe("Open windows, 2, Active");
+
+    count = "3";
+    element.hass = { ...hass };
+    await element.updateComplete;
+    expect(items(element)[0]).toBe(item);
+    expect(item?.querySelector(".chip-text")?.textContent).toBe("3");
+
+    vi.stubGlobal("haNunjucks", undefined);
+    element.hass = { ...hass };
+    await element.updateComplete;
+    expect(items(element)).toHaveLength(0);
+    expect(element.shadowRoot!.textContent).not.toContain("{{");
   });
 });
 

@@ -1,4 +1,5 @@
 import { isRecord } from "../config";
+import { hasTemplateSyntax } from "../template-syntax";
 import { resolveThemeColor } from "../theme-color";
 import type { NamePart } from "./hass";
 import type { Problem } from "./problems";
@@ -18,9 +19,24 @@ function warn<T>(path: string, message: string): Field<T> {
   return { value: undefined, problem: { level: "warning", path, message } };
 }
 
+/**
+ * Template syntax is never rendered or shown on an entity item; the field uses
+ * its automatic default and the saved value stays, so switching the item back
+ * to a template item restores it. Template items parse their own fields.
+ */
+function templateWarning<T>(raw: unknown, path: string): Field<T> | undefined {
+  if (typeof raw !== "string" || !hasTemplateSyntax(raw)) return undefined;
+  return warn(
+    path,
+    "Templates work only on template items; change the item type or remove the template.",
+  );
+}
+
 /** `icon`: a string, with blank meaning automatic. */
 export function normalizeIcon(raw: unknown, path: string): Field<string> {
   if (raw === undefined || raw === null) return omitted();
+  const template = templateWarning<string>(raw, path);
+  if (template) return template;
   if (typeof raw !== "string")
     return warn(path, "must be a string; the automatic icon is used");
   return raw.trim() ? { value: raw.trim() } : omitted();
@@ -34,6 +50,8 @@ export function normalizeIcon(raw: unknown, path: string): Field<string> {
 export function normalizeColor(raw: unknown, path: string): Field<string> {
   if (raw === undefined || raw === null) return omitted();
   if (typeof raw === "string" && !raw.trim()) return omitted();
+  const template = templateWarning<string>(raw, path);
+  if (template) return template;
   const css = resolveThemeColor(raw);
   return css
     ? { value: css }
@@ -60,9 +78,24 @@ function namePart(raw: unknown): NamePart | undefined {
  */
 export function normalizeName(raw: unknown, path: string): Field<ItemName> {
   if (raw === undefined || raw === null) return omitted();
+  const template = templateWarning<ItemName>(raw, path);
+  if (template) return template;
   if (typeof raw === "string")
     return raw.trim() ? { value: { kind: "text", value: raw } } : omitted();
   const list = Array.isArray(raw) ? raw : [raw];
+  // A text part is shown as written, so it follows the same rule as a string.
+  const templatePart = list.find(
+    (part) =>
+      isRecord(part) &&
+      part.type === "text" &&
+      typeof part.text === "string" &&
+      hasTemplateSyntax(part.text),
+  );
+  if (templatePart)
+    return warn(
+      path,
+      "Templates work only on template items; change the item type or remove the template.",
+    );
   const parts = list.map(namePart);
   if (list.length > 0 && parts.every((part) => part !== undefined))
     return { value: { kind: "parts", parts: parts as NamePart[] } };

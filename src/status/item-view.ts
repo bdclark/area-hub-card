@@ -17,19 +17,18 @@ import {
   formatState,
   narrowHass,
 } from "./hass";
+import { notFoundIcon, unavailableChipText } from "./identity";
 import type { Problem } from "./problems";
+import { isTemplateEngineReady } from "../template-render";
+import { resolveTemplateItem } from "./template-item-view";
 import { conditionsMet } from "./conditions";
 import { type TapDispatch, resolveTap, sameDispatch } from "./tap-action";
-
-export const notFoundIcon = "mdi:link-variant-off";
-
-/** Compact chip text for an entity that is unavailable or not found. */
-export const unavailableChipText = "—";
 
 /** Everything the renderer needs for one visible item. */
 export interface ItemView {
   index: number;
-  entityId: string;
+  /** The item's `entity`; a template item may have none. */
+  entityId: string | undefined;
   appearance: Appearance;
   /**
    * The chip's visible text, or undefined for an indicator. Fixed by
@@ -178,9 +177,25 @@ export function resolveRow(
   const hass = narrowHass(rawHass);
   const items: ItemView[] = [];
   const problems = [...config.problems];
+  // Re-checked on every update: another card can load a working engine, or
+  // remove it, at any time.
+  const engineReady = isTemplateEngineReady();
   for (const item of config.items) {
-    const resolved =
-      item.kind === "entity" && hass ? entityItemView(item, hass) : undefined;
+    if (item.kind === "template" && hass && !engineReady) {
+      problems.push(...item.problems, {
+        level: "diagnostic",
+        path: `items[${item.index}]`,
+        message: "Template engine unavailable",
+      });
+      continue;
+    }
+    const resolved = !hass
+      ? undefined
+      : item.kind === "entity"
+        ? entityItemView(item, hass)
+        : item.kind === "template"
+          ? resolveTemplateItem(item, hass, rawHass)
+          : undefined;
     // A hidden item still contributes its problems, so the editor can report them.
     if (resolved?.visible) items.push(resolved.view);
     problems.push(...(resolved?.view.problems ?? item.problems));

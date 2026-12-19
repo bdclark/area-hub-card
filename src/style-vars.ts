@@ -1,5 +1,6 @@
 import { AreaHubConfig, isRecord } from "./config";
 import { isCustomPropertyName, supportsCssValue } from "./css-support";
+import { hasTemplateSyntax } from "./template-syntax";
 import { renderTemplateValue } from "./template-render";
 
 /** How one known variable is validated. */
@@ -104,7 +105,7 @@ export function prepareStyleVars(
         fixed = { key, warning: `${path}: ${schema.rejected[key]}` };
       else if (typeof configured !== "string")
         fixed = { key, warning: `${path}: value must be a string` };
-      else if (/{{.*?}}|{%.*?%}/s.test(configured)) {
+      else if (hasTemplateSyntax(configured)) {
         return (hass) => {
           if (!isRecord(hass)) return { key };
           try {

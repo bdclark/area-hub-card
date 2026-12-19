@@ -1,5 +1,8 @@
 import "ha-nunjucks";
 import type { renderTemplate } from "ha-nunjucks";
+import { interpretTemplateResult } from "./template-syntax";
+
+export { interpretTemplateResult };
 
 type TemplateHass = Parameters<typeof renderTemplate>[0];
 
@@ -50,17 +53,4 @@ export function renderTemplateValue(
   return interpretTemplateResult(
     env.renderString(template, { ...context, hass, _states: states }),
   );
-}
-
-/**
- * Normalize rendered text, or a literal string written where a template is
- * allowed, the way ha-nunjucks does: trim it, treat `None`, `null` and
- * `undefined` as empty, and read `true`/`false` in any case as booleans.
- */
-export function interpretTemplateResult(raw: string): string | boolean {
-  const rendered = raw.trim();
-  if (["undefined", "null", "None"].includes(rendered)) return "";
-  const lower = rendered.toLowerCase();
-  if (lower === "true" || lower === "false") return lower === "true";
-  return rendered;
 }

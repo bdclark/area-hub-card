@@ -146,14 +146,6 @@ describe("item diagnostics", () => {
     expect(items[1]).toMatchObject({ kind: "entity", index: 1 });
   });
 
-  it("renders nothing for template items until they are supported", () => {
-    const [item] = parseItems([{ type: "template", text: "{{ 1 }}" }]);
-    expect(item).toMatchObject({
-      kind: "rejected",
-      problems: [{ level: "diagnostic", path: "items[0].type" }],
-    });
-  });
-
   it("formats a problem as path, colon, message", () => {
     expect(
       formatProblem({
@@ -371,5 +363,35 @@ describe("tap_action parsing", () => {
         path: "items[0].tap_action",
       }),
     ]);
+  });
+  it("warns and uses the default name for a text part with template syntax", () => {
+    for (const text of [
+      "{{ foo }}",
+      "a {% if x %}b{% endif %}",
+      "{{\nfoo\n}}",
+    ]) {
+      for (const name of [
+        { type: "text", text },
+        [{ type: "entity" }, { type: "text", text }],
+      ]) {
+        const item = entityItem({ name });
+        expect(item.name).toBeUndefined();
+        expect(item.problems).toMatchObject([
+          {
+            level: "warning",
+            path: "items[0].name",
+            message: expect.stringContaining("Templates work only"),
+          },
+        ]);
+      }
+    }
+  });
+  it("leaves a text part without template syntax unchanged", () => {
+    const item = entityItem({ name: [{ type: "text", text: "{ not } %" }] });
+    expect(item.name).toEqual({
+      kind: "parts",
+      parts: [{ type: "text", text: "{ not } %" }],
+    });
+    expect(item.problems).toEqual([]);
   });
 });
