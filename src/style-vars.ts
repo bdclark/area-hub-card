@@ -1,5 +1,21 @@
 import { AreaHubConfig, isRecord } from "./config";
+import { isCustomPropertyName, supportsCssValue } from "./css-support";
 import { renderTemplateValue } from "./template-render";
+
+/** How one known variable is validated. */
+export interface StyleVarRule {
+  /** CSS property the value is checked against with the browser. */
+  property?: string;
+  /** Extra check for values the browser cannot judge; returns a problem. */
+  validate?: (value: string) => string | undefined;
+}
+
+/** The variables one scope knows, and keys it refuses outright. */
+export interface StyleVarSchema {
+  known: Readonly<Record<string, StyleVarRule>>;
+  /** Key to the warning shown when that key is set at this scope. */
+  rejected?: Readonly<Record<string, string>>;
+}
 
 const cardProperties: Readonly<Record<string, string>> = {
   "--area-hub-card-primary-font-size": "font-size",
@@ -15,29 +31,18 @@ const cardProperties: Readonly<Record<string, string>> = {
   "--area-hub-card-border-color": "border-color",
 };
 
+export const cardStyleVarSchema: StyleVarSchema = {
+  known: Object.fromEntries(
+    Object.entries(cardProperties).map(([key, property]) => [
+      key,
+      { property },
+    ]),
+  ),
+};
+
 export interface ResolvedStyleVars {
   values: ReadonlyMap<string, string>;
   warnings: string[];
-}
-
-function isCustomProperty(key: string): boolean {
-  // CSS.supports rejects malformed property names in the browser. The regexp
-  // covers the same ordinary identifier forms in test environments without it.
-  if (typeof CSS !== "undefined" && typeof CSS.supports === "function") {
-    return CSS.supports(key, "initial") && key.startsWith("--");
-  }
-  return /^--(?:[A-Za-z_]|[^\p{ASCII}])(?:[A-Za-z0-9_-]|[^\p{ASCII}])*$/u.test(
-    key,
-  );
-}
-
-function supports(property: string, value: string): boolean {
-  if (typeof CSS !== "undefined" && typeof CSS.supports === "function") {
-    return CSS.supports(property, value);
-  }
-  const probe = document.createElement("div");
-  probe.style.setProperty(property, value);
-  return probe.style.getPropertyValue(property) !== "";
 }
 
 interface StyleValue {
@@ -54,8 +59,9 @@ function checkedValue(
   key: string,
   path: string,
   rendered: unknown,
+  rule: StyleVarRule | undefined,
 ): StyleValue {
-  const property = cardProperties[key];
+  const property = rule?.property;
   const invalid = (message: string): StyleValue => ({
     key,
     warning: `${path}: ${message}`,
@@ -73,8 +79,10 @@ function checkedValue(
     return invalid(`rendered value is invalid for ${property}`);
   const value = String(rendered);
   if (!value.trim()) return invalid("rendered value is empty");
-  if (property && !supports(property, value))
+  if (property && !supportsCssValue(property, value))
     return invalid(`rendered value is invalid for ${property}`);
+  const problem = rule?.validate?.(value);
+  if (problem) return invalid(problem);
   return { key, value };
 }
 
@@ -82,13 +90,18 @@ function checkedValue(
 // Static CSS checks are independent of state; template results still need validation.
 export function prepareStyleVars(
   entries: Readonly<Record<string, unknown>> = {},
+  schema: StyleVarSchema = cardStyleVarSchema,
+  basePath = "style_vars",
 ): PreparedStyleVars {
   const prepared = Object.entries(entries).map(
     ([key, configured]): ((hass: unknown) => StyleValue) => {
-      const path = `style_vars[${JSON.stringify(key)}]`;
+      const path = `${basePath}[${JSON.stringify(key)}]`;
+      const rule = schema.known[key];
       let fixed: StyleValue;
-      if (!isCustomProperty(key))
+      if (!isCustomPropertyName(key))
         fixed = { key, warning: `${path}: invalid CSS custom-property name` };
+      else if (schema.rejected && key in schema.rejected)
+        fixed = { key, warning: `${path}: ${schema.rejected[key]}` };
       else if (typeof configured !== "string")
         fixed = { key, warning: `${path}: value must be a string` };
       else if (/{{.*?}}|{%.*?%}/s.test(configured)) {
@@ -100,12 +113,12 @@ export function prepareStyleVars(
               configured,
             );
             if (rendered === undefined) return { key };
-            return checkedValue(key, path, rendered);
+            return checkedValue(key, path, rendered, rule);
           } catch {
             return { key, warning: `${path}: template could not be rendered` };
           }
         };
-      } else fixed = checkedValue(key, path, configured);
+      } else fixed = checkedValue(key, path, configured, rule);
       return () => fixed;
     },
   );

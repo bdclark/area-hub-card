@@ -31,6 +31,7 @@ export function isTemplateEngineReady(): boolean {
 export function renderTemplateValue(
   hass: TemplateHass,
   template: string,
+  context: Readonly<Record<string, unknown>> = {},
 ): string | boolean | undefined {
   const shared = sharedTemplates();
   if (!shared?.env) return undefined;
@@ -46,9 +47,18 @@ export function renderTemplateValue(
       if (domain && id) (states[domain] ??= {})[id] = state;
     }
   }
-  const rendered = env.renderString(template, { hass, _states: states }).trim();
+  return interpretTemplateResult(
+    env.renderString(template, { ...context, hass, _states: states }),
+  );
+}
 
-  // Preserve ha-nunjucks' empty-result and boolean coercion for style validation.
+/**
+ * Normalize rendered text, or a literal string written where a template is
+ * allowed, the way ha-nunjucks does: trim it, treat `None`, `null` and
+ * `undefined` as empty, and read `true`/`false` in any case as booleans.
+ */
+export function interpretTemplateResult(raw: string): string | boolean {
+  const rendered = raw.trim();
   if (["undefined", "null", "None"].includes(rendered)) return "";
   const lower = rendered.toLowerCase();
   if (lower === "true" || lower === "false") return lower === "true";

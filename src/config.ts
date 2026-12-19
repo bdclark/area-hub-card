@@ -1,3 +1,6 @@
+import { checkAction } from "./action-config";
+import { themeColorNames } from "./theme-color";
+
 export type FeaturePosition = "bottom" | "inline";
 export type IconStateSource = "area_lighting" | "entity" | "none";
 export type IconPresentation = "plain" | "tinted";
@@ -5,33 +8,9 @@ export type TapAction = Record<string, unknown> & {
   action: "none" | "navigate" | "url" | "perform-action";
 };
 
-const iconColorNames = new Set([
-  "primary",
-  "accent",
-  "red",
-  "pink",
-  "purple",
-  "deep-purple",
-  "indigo",
-  "blue",
-  "light-blue",
-  "cyan",
-  "teal",
-  "green",
-  "light-green",
-  "lime",
-  "yellow",
-  "amber",
-  "orange",
-  "deep-orange",
-  "brown",
-  "light-grey",
-  "grey",
-  "dark-grey",
-  "blue-grey",
-  "black",
-  "white",
-]);
+// The card accepts only these actions; unlike the status feature it runs
+// perform-action and does not support more-info.
+const cardActions = ["none", "navigate", "url", "perform-action"] as const;
 
 export interface AreaHubConfig {
   area: string;
@@ -116,7 +95,7 @@ export function validateConfigField(field: ConfigField, value: unknown): void {
     field === "icon_color" &&
     (typeof value !== "string" ||
       !(
-        iconColorNames.has(value) ||
+        themeColorNames.has(value) ||
         /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)
       ))
   ) {
@@ -154,55 +133,14 @@ export function validateConfigField(field: ConfigField, value: unknown): void {
     throw new Error("Area Hub Card: style_vars must be an object");
   }
   if (field === "tap_action" || field === "icon_tap_action") {
-    const action = value;
-    if (
-      !isRecord(action) ||
-      typeof action.action !== "string" ||
-      !["none", "navigate", "url", "perform-action"].includes(action.action)
-    ) {
-      throw new Error(`Area Hub Card: ${field} has an invalid action`);
-    }
-    for (const key of ["navigation_path", "url_path", "perform_action"]) {
-      if (key in action && typeof action[key] !== "string") {
-        throw new Error(`Area Hub Card: ${field}.${key} must be a string`);
-      }
-    }
-    const nestedField =
-      action.action === "navigate"
-        ? "navigation_path"
-        : action.action === "url"
-          ? "url_path"
-          : action.action === "perform-action"
-            ? "perform_action"
-            : undefined;
-    if (
-      nestedField &&
-      (typeof action[nestedField] !== "string" || !action[nestedField].trim())
-    ) {
-      throw new Error(`Area Hub Card: ${field}.${nestedField} is required`);
-    }
-    if ("data" in action && !isRecord(action.data)) {
-      throw new Error(`Area Hub Card: ${field}.data must be an object`);
-    }
-    if ("target" in action && !isRecord(action.target)) {
-      throw new Error(`Area Hub Card: ${field}.target must be an object`);
-    }
-    if (isRecord(action.target)) {
-      for (const key of ["entity_id", "device_id", "area_id"]) {
-        const target = action.target[key];
-        if (
-          target !== undefined &&
-          typeof target !== "string" &&
-          !(
-            Array.isArray(target) &&
-            target.every((id) => typeof id === "string")
-          )
-        ) {
-          throw new Error(
-            `Area Hub Card: ${field}.target.${key} must be an ID or list of IDs`,
-          );
-        }
-      }
+    const [problem] = checkAction(value, cardActions, field);
+    if (problem) {
+      // The card has always reported every unusable action name the same way.
+      const message =
+        problem.kind === "malformed"
+          ? problem.message
+          : `${field} has an invalid action`;
+      throw new Error(`Area Hub Card: ${message}`);
     }
   }
 }

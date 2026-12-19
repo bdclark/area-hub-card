@@ -8,6 +8,7 @@ vi.hoisted(() => vi.useFakeTimers());
 
 import { renderTemplate } from "ha-nunjucks";
 import {
+  interpretTemplateResult,
   isTemplateEngineReady,
   renderTemplateValue,
 } from "../src/template-render";
@@ -132,4 +133,30 @@ it("omits templates silently when the engine is absent and recovers when restore
   }
   expect(isTemplateEngineReady()).toBe(true);
   expect(renderTemplateValue(hass, "{{ 56 }}px")).toBe("56px");
+});
+
+it("interprets rendered text consistently", () => {
+  expect(interpretTemplateResult("  text \n")).toBe("text");
+  for (const empty of ["None", "null", "undefined", " None ", ""])
+    expect(interpretTemplateResult(empty)).toBe("");
+  expect(interpretTemplateResult(" True ")).toBe(true);
+  expect(interpretTemplateResult("FALSE")).toBe(false);
+  expect(interpretTemplateResult("yes")).toBe("yes");
+  expect(interpretTemplateResult("0")).toBe("0");
+  expect(interpretTemplateResult("none")).toBe("none");
+});
+
+it("exposes optional context variables without letting them replace hass", () => {
+  expect(
+    renderTemplateValue(hass, "{{ entity }}", { entity: "sensor.source" }),
+  ).toBe("sensor.source");
+  expect(
+    renderTemplateValue(hass, "{{ states(entity) }}", {
+      entity: "sensor.source",
+    }),
+  ).toBe("on");
+  expect(
+    renderTemplateValue(hass, "{{ hass.states | length }}", { hass: {} }),
+  ).toBe("1");
+  expect(renderTemplateValue(hass, "{{ entity }}")).toBe("");
 });
