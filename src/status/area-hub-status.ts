@@ -1,0 +1,239 @@
+import { css, html, LitElement, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import { parseStatusConfig, type StatusConfig } from "./config";
+import { type ItemView, resolveRow, type RowView, sameRow } from "./item-view";
+import { getStubConfig, registerStatusFeature } from "./registration";
+import { isRecord } from "../config";
+
+/**
+ * The Area Hub Status card feature. It only renders and coordinates updates:
+ * configuration, appearance, and labels come from the pure modules beside it.
+ */
+export class AreaHubStatus extends LitElement {
+  static override styles = css`
+    :host {
+      display: block;
+      /* Home Assistant's feature container sets 42px and 12px locally; set the
+         compact defaults on this element so they are not inherited. */
+      --feature-height: var(--area-hub-status-item-height, 32px);
+      --feature-button-spacing: var(--area-hub-status-gap, 6px);
+      --feature-border-radius: var(--area-hub-status-border-radius, 999px);
+    }
+    .row {
+      display: flex;
+      align-items: stretch;
+      gap: var(--feature-button-spacing);
+      min-width: 0;
+      /* Overflowing content scrolls in the slot; it never widens the host. */
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    /* End alignment uses an auto margin rather than justify-content: flex-end,
+       which pushes overflowing content past the start edge, out of reach. */
+    .row.end > .item:first-child {
+      margin-inline-start: auto;
+    }
+    .item {
+      /* The resolved colors. The item's own color option, and later style
+         overrides, arrive as the public variables on this element. */
+      --_active-color: var(
+        --area-hub-status-active-color,
+        var(--primary-color)
+      );
+      --_neutral-icon: var(--state-icon-color, var(--secondary-text-color));
+      position: relative;
+      flex: none;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: var(--feature-height);
+      min-height: var(--feature-height);
+      border: var(--area-hub-status-item-border, none);
+      border-radius: var(--feature-border-radius);
+      background: var(
+        --area-hub-status-neutral-background,
+        color-mix(in srgb, var(--primary-text-color) 8%, transparent)
+      );
+      color: var(--area-hub-status-plain-color, var(--_neutral-icon));
+      --mdc-icon-size: var(--area-hub-status-icon-size, 18px);
+    }
+    .item.inactive,
+    .item.unavailable {
+      color: var(--area-hub-status-inactive-color, var(--_neutral-icon));
+    }
+    .item.active {
+      /* The tint is computed from the active color alone, so every other
+         state is simply the neutral background. */
+      background: color-mix(
+        in srgb,
+        var(--_active-color)
+          calc(var(--area-hub-status-active-background-opacity, 0.2) * 100%),
+        transparent
+      );
+      color: var(--area-hub-status-active-icon-color, var(--_active-color));
+    }
+    .item:focus-visible {
+      /* Drawn inside the item, because the scroll container clips an outer
+         ring. The inset card-colored band keeps it visible on a solid
+         primary-colored active surface. */
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 4px var(--card-background-color);
+    }
+    .chip {
+      gap: 4px;
+      padding-inline: var(--area-hub-status-chip-padding, 10px);
+      max-width: var(--area-hub-status-chip-max-width, 160px);
+      font-family: var(--ha-font-family-body);
+      font-weight: var(--ha-font-weight-normal, 400);
+      font-size: var(--area-hub-status-font-size, var(--ha-font-size-s, 12px));
+      color: var(--area-hub-status-text-color, var(--primary-text-color));
+    }
+    ha-icon,
+    ha-state-icon {
+      display: flex;
+    }
+    .marker {
+      position: absolute;
+      inset-block-start: 2px;
+      inset-inline-end: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--primary-text-color);
+      text-shadow: 0 0 2px var(--card-background-color);
+      pointer-events: none;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    @media (forced-colors: active) {
+      .item {
+        border: none;
+      }
+      .item.active {
+        border: 1px solid Highlight;
+      }
+    }
+  `;
+
+  static getStubConfig = getStubConfig;
+
+  private config: StatusConfig | undefined;
+  private row: RowView | undefined;
+  private _hass: unknown;
+  private _context: { area_id?: string } = {};
+
+  constructor() {
+    super();
+    // Stop clicks here too, so the feature behaves in hosts that do not
+    // isolate them. Interactive and passive items, and blank row space, all
+    // end at this element.
+    this.addEventListener("click", (event) => event.stopPropagation());
+  }
+
+  get hass(): unknown {
+    return this._hass;
+  }
+
+  set hass(value: unknown) {
+    const old = this._hass;
+    this._hass = value;
+    this.requestUpdate("hass", old);
+  }
+
+  get context(): unknown {
+    return this._context;
+  }
+
+  set context(value: unknown) {
+    const old = this._context;
+    this._context =
+      isRecord(value) && typeof value.area_id === "string" && value.area_id
+        ? { area_id: value.area_id }
+        : {};
+    this.requestUpdate("context", old);
+  }
+
+  /** Throws only for a malformed feature object, and never edits `value`. */
+  setConfig(value: unknown): void {
+    this.config = parseStatusConfig(value);
+    this.requestUpdate();
+  }
+
+  /**
+   * Recompute every item on each update, then render only if the resolved
+   * view differs from the last one. Home Assistant sends a new `hass` on every
+   * state change anywhere, so most updates redraw nothing.
+   */
+  protected override shouldUpdate(): boolean {
+    if (!this.config) return false;
+    const next = resolveRow(this.config, this._hass, this._context);
+    if (this.row && sameRow(this.row, next)) return false;
+    this.row = next;
+    return true;
+  }
+
+  protected override updated(): void {
+    const height = this.row?.itemHeight;
+    if (height === undefined) this.style.removeProperty("--feature-height");
+    else this.style.setProperty("--feature-height", `${height}px`);
+  }
+
+  protected override render() {
+    const row = this.row;
+    if (!row) return nothing;
+    // An empty named list is announced as "list, 0 items" by some screen
+    // readers, so the role and name exist only while an item is rendered.
+    return html`<div
+      class="row ${row.alignment}"
+      role=${row.listName ? "list" : nothing}
+      aria-label=${row.listName ?? nothing}
+    >
+      ${repeat(
+        row.items,
+        (item) => item.index,
+        (item) => this.renderItem(item),
+      )}
+    </div>`;
+  }
+
+  private renderItem(item: ItemView) {
+    const style = item.color
+      ? item.appearance === "active"
+        ? `--area-hub-status-active-color: ${item.color}`
+        : `--area-hub-status-plain-color: ${item.color}`
+      : nothing;
+    return html`<div
+      class="item indicator ${item.appearance}"
+      role="listitem"
+      title=${item.label}
+      style=${style}
+    >
+      ${
+        item.iconState
+          ? html`<ha-state-icon
+              .hass=${this._hass}
+              .stateObj=${item.iconState}
+              aria-hidden="true"
+            ></ha-state-icon>`
+          : html`<ha-icon .icon=${item.icon} aria-hidden="true"></ha-icon>`
+      }
+      ${
+        item.marker
+          ? html`<span class="marker" aria-hidden="true">?</span>`
+          : nothing
+      }
+      <span class="sr-only">${item.label}</span>
+    </div>`;
+  }
+}
+
+registerStatusFeature(AreaHubStatus);

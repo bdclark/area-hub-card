@@ -18,6 +18,8 @@ import { iconActive } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
 import { applyStyleVars, prepareStyleVars } from "./style-vars";
+// Loading the card's resource also registers the status feature.
+import "./status/area-hub-status";
 
 declare global {
   interface Window {

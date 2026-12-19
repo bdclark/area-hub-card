@@ -1,0 +1,185 @@
+import {
+  type Alignment,
+  type EntityItemConfig,
+  type StatusConfig,
+} from "./config";
+import {
+  type Appearance,
+  effectiveActiveStates,
+  entityAppearance,
+} from "./appearance";
+import {
+  type EntityState,
+  type StatusHass,
+  areaNameOf,
+  entityStateOf,
+  formatName,
+  formatState,
+  narrowHass,
+} from "./hass";
+import type { Problem } from "./problems";
+
+export const notFoundIcon = "mdi:link-variant-off";
+
+/** Everything the renderer needs for one visible item. */
+export interface ItemView {
+  index: number;
+  entityId: string;
+  appearance: Appearance;
+  /** Whether the `?` marker is shown. */
+  marker: boolean;
+  /** An explicit or not-found icon; undefined means Home Assistant's own. */
+  icon: string | undefined;
+  /**
+   * The entity's state object, by reference, when its icon comes from the
+   * entity: `ha-state-icon` can read attributes this feature does not, and
+   * Home Assistant replaces a state object only when that entity changes.
+   */
+  iconState: EntityState | undefined;
+  /** The entity's registry entry, by reference, for icon translations. */
+  iconEntry: unknown;
+  /** CSS color from `color`: the active color of a rule item or a plain item's icon. */
+  color: string | undefined;
+  label: string;
+  problems: Problem[];
+}
+
+export interface RowView {
+  alignment: Alignment;
+  itemHeight: number | undefined;
+  /** Accessible name for the list; undefined while no item is rendered. */
+  listName: string | undefined;
+  items: ItemView[];
+  /** Configuration problems plus runtime ones such as a missing entity. */
+  problems: Problem[];
+}
+
+export interface StatusContext {
+  area_id?: string;
+}
+
+function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
+  const state = entityStateOf(hass, item.entityId);
+  const activeStates = effectiveActiveStates(item.entityId, item.activeStates);
+  const appearance = entityAppearance(state, activeStates);
+  const problems = [...item.problems];
+
+  if (!state) {
+    problems.push({
+      level: "warning",
+      path: `items[${item.index}].entity`,
+      message: "Entity not found",
+    });
+    // Without a state object, name parts have nothing to format; only a text
+    // name or the entity ID can identify the item.
+    const name = item.name?.kind === "text" ? item.name.value : item.entityId;
+    return {
+      index: item.index,
+      entityId: item.entityId,
+      appearance,
+      marker: true,
+      icon: notFoundIcon,
+      iconState: undefined,
+      iconEntry: undefined,
+      color: undefined,
+      label: `${name}, Not found`,
+      problems,
+    };
+  }
+
+  const name =
+    item.name?.kind === "text"
+      ? item.name.value
+      : formatName(hass, state, item.name?.parts);
+  const unavailable = appearance === "unavailable";
+  return {
+    index: item.index,
+    entityId: item.entityId,
+    appearance,
+    marker: unavailable,
+    icon: item.icon,
+    iconState: item.icon ? undefined : state,
+    iconEntry: item.icon ? undefined : hass.entities[item.entityId],
+    // Neutral appearances ignore `color`: unavailable never takes it, and an
+    // inactive rule item keeps its inactive look.
+    color:
+      appearance === "active" || appearance === "plain"
+        ? item.color
+        : undefined,
+    label: `${name}, ${formatState(hass, state)}`,
+    problems,
+  };
+}
+
+/**
+ * Resolve the whole row from configuration, `hass`, and context. Before
+ * `hass.states` exists nothing renders, so items are never shown as missing
+ * just because Home Assistant has not finished loading.
+ */
+export function resolveRow(
+  config: StatusConfig,
+  rawHass: unknown,
+  context: StatusContext,
+): RowView {
+  const hass = narrowHass(rawHass);
+  const items: ItemView[] = [];
+  const problems = [...config.problems];
+  for (const item of config.items) {
+    const view =
+      item.kind === "entity" && hass ? entityItemView(item, hass) : undefined;
+    if (view) items.push(view);
+    problems.push(...(view?.problems ?? item.problems));
+  }
+  const areaName =
+    hass && context.area_id ? areaNameOf(hass, context.area_id) : undefined;
+  return {
+    alignment: config.alignment,
+    itemHeight: config.itemHeight,
+    listName: items.length
+      ? areaName
+        ? `${areaName} status`
+        : "Status"
+      : undefined,
+    items,
+    problems,
+  };
+}
+
+function sameProblems(a: readonly Problem[], b: readonly Problem[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (problem, i) =>
+        problem.level === b[i]?.level &&
+        problem.path === b[i]?.path &&
+        problem.message === b[i]?.message,
+    )
+  );
+}
+
+function sameItem(a: ItemView, b: ItemView): boolean {
+  return (
+    a.index === b.index &&
+    a.entityId === b.entityId &&
+    a.appearance === b.appearance &&
+    a.marker === b.marker &&
+    a.icon === b.icon &&
+    a.iconState === b.iconState &&
+    a.iconEntry === b.iconEntry &&
+    a.color === b.color &&
+    a.label === b.label &&
+    sameProblems(a.problems, b.problems)
+  );
+}
+
+/** Field-by-field comparison, so an update that changes nothing redraws nothing. */
+export function sameRow(a: RowView, b: RowView): boolean {
+  return (
+    a.alignment === b.alignment &&
+    a.itemHeight === b.itemHeight &&
+    a.listName === b.listName &&
+    a.items.length === b.items.length &&
+    a.items.every((item, i) => sameItem(item, b.items[i] as ItemView)) &&
+    sameProblems(a.problems, b.problems)
+  );
+}
