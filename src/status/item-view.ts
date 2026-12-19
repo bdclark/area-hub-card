@@ -18,6 +18,7 @@ import {
   narrowHass,
 } from "./hass";
 import type { Problem } from "./problems";
+import { conditionsMet } from "./conditions";
 import { type TapDispatch, resolveTap, sameDispatch } from "./tap-action";
 
 export const notFoundIcon = "mdi:link-variant-off";
@@ -69,7 +70,13 @@ export interface StatusContext {
   area_id?: string;
 }
 
-function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
+/** A view plus whether the item renders; hidden items still report problems. */
+interface Resolved {
+  view: ItemView;
+  visible: boolean;
+}
+
+function buildEntityView(item: EntityItemConfig, hass: StatusHass): ItemView {
   const state = entityStateOf(hass, item.entityId);
   const activeStates = effectiveActiveStates(item.entityId, item.activeStates);
   const appearance = entityAppearance(state, activeStates);
@@ -140,6 +147,25 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
 }
 
 /**
+ * Both settings must allow the item. `hide_when_inactive` hides only a
+ * confirmed inactive item: `unknown`, unavailable, and missing entities stay
+ * visible so an offline or not-yet-reporting sensor is never silently hidden.
+ */
+function entityItemView(item: EntityItemConfig, hass: StatusHass): Resolved {
+  const view = buildEntityView(item, hass);
+  const state = entityStateOf(hass, item.entityId);
+  const hiddenInactive =
+    item.hideWhenInactive &&
+    view.appearance === "inactive" &&
+    state?.state !== "unknown";
+  const lookup = (id: string) => entityStateOf(hass, id);
+  return {
+    view,
+    visible: !hiddenInactive && conditionsMet(item.visibility, lookup),
+  };
+}
+
+/**
  * Resolve the whole row from configuration, `hass`, and context. Before
  * `hass.states` exists nothing renders, so items are never shown as missing
  * just because Home Assistant has not finished loading.
@@ -153,10 +179,11 @@ export function resolveRow(
   const items: ItemView[] = [];
   const problems = [...config.problems];
   for (const item of config.items) {
-    const view =
+    const resolved =
       item.kind === "entity" && hass ? entityItemView(item, hass) : undefined;
-    if (view) items.push(view);
-    problems.push(...(view?.problems ?? item.problems));
+    // A hidden item still contributes its problems, so the editor can report them.
+    if (resolved?.visible) items.push(resolved.view);
+    problems.push(...(resolved?.view.problems ?? item.problems));
   }
   const areaName =
     hass && context.area_id ? areaNameOf(hass, context.area_id) : undefined;

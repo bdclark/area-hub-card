@@ -389,3 +389,62 @@ test("navigate opens its path, and passive items take no taps or focus", async (
   await feature.locator(".item button").click();
   await expect(page).toHaveURL(new RegExp(`/${session.lab}/feature-layout`));
 });
+
+test("hides inactive rule items and applies visibility conditions as states change", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const feature = await showStatus(page, {
+    items: [
+      // Hidden while the light is off; the switch item stays plain-visible.
+      entityItem("light.harness_light", { hide_when_inactive: true }),
+      // Visible only while the harness light is on.
+      entityItem("sensor.harness_humidity", {
+        visibility: [
+          { condition: "state", entity: "light.harness_light", state: "on" },
+        ],
+      }),
+      // An unsupported condition warns and is skipped, so it never hides the
+      // item, including inside `not`.
+      entityItem("switch.harness_switch", {
+        visibility: [
+          { condition: "screen", media_query: "(min-width: 1px)" },
+          { condition: "not", conditions: [{ condition: "user", users: [] }] },
+        ],
+      }),
+      // Missing entities stay visible under hide_when_inactive.
+      entityItem("light.does_not_exist", { hide_when_inactive: true }),
+      entityItem("sensor.harness_power_a", {
+        visibility: {
+          condition: "numeric_state",
+          entity: "sensor.harness_humidity",
+          above: 0,
+          below: 100,
+        },
+      }),
+    ],
+  });
+  try {
+    await setFixtureState(page, "on");
+    await expect(items(feature)).toHaveCount(5);
+    await expect(items(feature).nth(3)).toHaveClass(/unavailable/);
+
+    await setFixtureState(page, "off");
+    // The hidden-when-inactive light and the light-gated sensor leave; their
+    // neighbors close the gap.
+    await expect(items(feature)).toHaveCount(3);
+    // The not-found item is passive, so only two items have a focus stop.
+    await expect(feature.locator(".item button")).toHaveCount(2);
+    await expect(items(feature).first()).toHaveAttribute(
+      "title",
+      /Switch|switch/i,
+    );
+
+    await setFixtureState(page, "on");
+    await expect(items(feature)).toHaveCount(5);
+    expect(errors).toEqual([]);
+  } finally {
+    await setFixtureState(page, "on");
+  }
+});
