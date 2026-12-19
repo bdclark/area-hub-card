@@ -517,7 +517,7 @@ Rules for usable conditions:
 | Both `state`/`state_not` | `state` wins, as in Home Assistant.                                                                                                                   |
 | `numeric_state` value    | Convert with JavaScript `Number()`, as Home Assistant does; `NaN`, including from `unknown` or `unavailable`, is not met. `""` and `null` become `0`. |
 | `above` / `below`        | Strict: state > `above` and state < `below`. A bound that is an entity ID uses that entity's state, converted with `Number()`.                        |
-| Invalid bound            | A bound that converts to `NaN`, including an entity ID with no state, is ignored, as in Home Assistant.                                               |
+| Invalid bound            | A bound that converts to `NaN` is ignored, as in Home Assistant. A string shaped like an entity ID with no state is read as text, so `"1.5"` is 1.5.  |
 
 Defaulting `entity` to the item's entity matches Home Assistant, which falls back
 to the card's context entity in the same way. Accepting `entity_id` matches
