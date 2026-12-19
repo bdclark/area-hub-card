@@ -39,7 +39,7 @@ function withItems(feature: FeatureObject, items: unknown[]): FeatureObject {
 }
 
 /** What a control writes when cleared: no key, never `""` or `null`. */
-function isCleared(value: unknown): boolean {
+export function isCleared(value: unknown): boolean {
   return (
     value === undefined ||
     value === null ||
@@ -48,7 +48,7 @@ function isCleared(value: unknown): boolean {
   );
 }
 
-function setKey(
+export function setKey(
   target: Record<string, unknown>,
   key: string,
   value: unknown,
@@ -356,12 +356,20 @@ function shownTapAction(raw: unknown, passive: boolean): unknown {
     : undefined;
 }
 
+/** What the Tap action control shows for a saved value; empty means default. */
+export function tapActionData(raw: unknown): unknown {
+  const tap = parseTapAction(raw, "tap_action").tap;
+  return tap.kind === "default"
+    ? undefined
+    : shownTapAction(raw, tap.kind === "passive");
+}
+
 /**
  * Home Assistant's action editor writes `navigation_path: ""` when Navigate is
  * chosen. A blank is never saved, so it is dropped and the action stays
  * incomplete until a path is entered.
  */
-function withoutBlankValues(value: unknown): unknown {
+export function withoutBlankValues(value: unknown): unknown {
   if (!isRecord(value)) return value;
   return Object.fromEntries(
     Object.entries(value).filter(([, entry]) => entry !== ""),
@@ -407,7 +415,6 @@ export function entityFormState(raw: Record<string, unknown>): EntityFormState {
   const icon = normalizeIcon(raw.icon, "icon");
   const name = normalizeName(raw.name, "name");
   const color = normalizeColor(raw.color, "color");
-  const tap = parseTapAction(raw.tap_action, "tap_action");
   const rule =
     entityId !== undefined &&
     effectiveActiveStates(entityId, active.value) !== undefined;
@@ -442,10 +449,7 @@ export function entityFormState(raw: Record<string, unknown>): EntityFormState {
       // the theme color the user chose.
       color: color.value !== undefined ? raw.color : undefined,
       hide_when_inactive: raw.hide_when_inactive === true,
-      tap_action:
-        tap.tap.kind === "default"
-          ? undefined
-          : shownTapAction(raw.tap_action, tap.tap.kind === "passive"),
+      tap_action: tapActionData(raw.tap_action),
     },
   };
 }
@@ -495,6 +499,21 @@ export function applyEntityChange(
     } else next = setKey(next, key, incoming);
   }
   return configValuesEqual(next, raw) ? undefined : next;
+}
+
+// ---- Type changes ------------------------------------------------------------
+
+/**
+ * Switch an item's type. Only `type` changes: the other type's fields stay as
+ * dormant values, and nothing is converted between types.
+ */
+export function applyTypeChange(
+  raw: Record<string, unknown>,
+  value: unknown,
+): Record<string, unknown> | undefined {
+  if ((value !== "entity" && value !== "template") || value === raw.type)
+    return undefined;
+  return { ...raw, type: value };
 }
 
 /** An entity item's controls on screen: Hide when inactive is for rule items. */

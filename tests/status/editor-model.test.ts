@@ -5,6 +5,7 @@ import {
   appendItem,
   applyEntityChange,
   applyFeatureChange,
+  applyTypeChange,
   conditionSummary,
   entityFormState,
   featureFormData,
@@ -18,6 +19,7 @@ import {
   reportFeature,
   shownEntityControls,
   summarize,
+  tapActionData,
   entityControls,
 } from "../../src/status/editor-model";
 import { makeHass, stateObject } from "./hass-fixture";
@@ -696,5 +698,71 @@ describe("feature controls", () => {
     expect(
       applyFeatureChange(saved, shown, { ...shown, alignment: "end" }),
     ).toEqual({ ...saved, alignment: "end" });
+  });
+});
+
+describe("type changes", () => {
+  const entity = {
+    type: "entity",
+    entity: "light.a",
+    state_content: "state",
+    active_states: ["off"],
+    icon: "mdi:home",
+    mystery: 1,
+  };
+
+  it("changes only the type and keeps every other key, in place", () => {
+    const next = applyTypeChange(entity, "template");
+    expect(next).toEqual({ ...entity, type: "template" });
+    expect(Object.keys(next!)).toEqual(Object.keys(entity));
+    // Not saved in place.
+    expect(entity.type).toBe("entity");
+  });
+
+  it("adds nothing and converts nothing between the types", () => {
+    const next = applyTypeChange(entity, "template")!;
+    expect(next).not.toHaveProperty("text");
+    expect(next).not.toHaveProperty("active");
+    const back = applyTypeChange(
+      { type: "template", text: "{{ 1 }}", active: "true" },
+      "entity",
+    )!;
+    expect(back).not.toHaveProperty("state_content");
+    expect(back).not.toHaveProperty("active_states");
+  });
+
+  it("restores everything when changing back", () => {
+    const template = applyTypeChange(entity, "template")!;
+    expect(applyTypeChange(template, "entity")).toEqual(entity);
+  });
+
+  it.each([
+    ["the same type", "entity"],
+    ["the reserved area type", "area"],
+    ["an unknown type", "mystery"],
+    ["an empty string", ""],
+    ["undefined", undefined],
+    ["null", null],
+    ["a number", 3],
+  ])("changes nothing for %s", (_name, value) => {
+    expect(applyTypeChange(entity, value)).toBeUndefined();
+  });
+});
+
+describe("tap action shown", () => {
+  it("shows nothing for the default and for an action the control cannot show", () => {
+    expect(tapActionData(undefined)).toBeUndefined();
+    expect(tapActionData({ action: "toggle" })).toBeUndefined();
+    expect(tapActionData({ action: "mystery" })).toBeUndefined();
+    expect(tapActionData("none")).toBeUndefined();
+  });
+
+  it("shows a valid action and an unfinished one as saved", () => {
+    expect(tapActionData({ action: "none" })).toEqual({ action: "none" });
+    expect(tapActionData({ action: "navigate" })).toEqual({
+      action: "navigate",
+    });
+    const url = { action: "url", url_path: "https://example.com" };
+    expect(tapActionData(url)).toBe(url);
   });
 });

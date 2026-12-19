@@ -7,9 +7,9 @@ import {
   type FeatureReport,
   type ItemReport,
   type OpenItem,
-  type EntityFormState,
   appendItem,
   applyEntityChange,
+  applyTypeChange,
   applyFeatureChange,
   conditionSummary,
   entityFormState,
@@ -29,6 +29,12 @@ import {
   type ItemType,
 } from "./editor-model";
 import { parseStatusConfig } from "./config";
+import { type PreviewKey, previewTemplateFields } from "./template-preview";
+import {
+  applyTemplateChange,
+  shownTemplateControls,
+  templateFormState,
+} from "./template-editor-model";
 import { type Problem, formatProblem } from "./problems";
 import { editorTag } from "./registration";
 
@@ -55,6 +61,8 @@ const labels: Readonly<Record<string, string>> = {
 const typeSchema: FormSchemaItem[] = [
   {
     name: "type",
+    // Required, so the selector offers no clear control: an item always has a type.
+    required: true,
     selector: {
       select: {
         mode: "dropdown",
@@ -264,6 +272,18 @@ export class AreaHubStatusEditor extends LitElement {
     .empty {
       color: var(--secondary-text-color);
     }
+    .template-preview,
+    .note {
+      margin: 4px 0 0;
+      color: var(--secondary-text-color);
+      font-size: var(--ha-font-size-s, 12px);
+    }
+    .template-preview {
+      font-family: var(--ha-font-family-code, monospace);
+    }
+    .note a {
+      color: var(--primary-color);
+    }
     .load-error {
       color: var(--error-color);
     }
@@ -277,11 +297,11 @@ export class AreaHubStatusEditor extends LitElement {
   private ready = false;
   private loadError: string | undefined;
   private loadGeneration = 0;
-  /** What the open entity item's controls showed on the last render. */
+  /** What the open item's controls showed on the last render. */
   private shown: {
-    form: EntityFormState;
+    data: Record<string, unknown>;
     controls: ReadonlySet<string>;
-  } = { form: entityFormState({}), controls: new Set() };
+  } = { data: {}, controls: new Set() };
   private featureShown: FeatureObject = {};
 
   get hass(): unknown {
@@ -389,6 +409,14 @@ export class AreaHubStatusEditor extends LitElement {
   private removeAt(index: number): void {
     const next = this.feature && removeItem(this.feature, index);
     if (next) this.commit(next);
+  }
+
+  private changeType(index: number, type: unknown): void {
+    const current = this.feature;
+    const latest = current && featureItems(current)[index];
+    if (!current || !isRecord(latest)) return;
+    const next = applyTypeChange(latest, type);
+    if (next) this.commitOpen(replaceItem(current, index, next));
   }
 
   private openIndex(index: number): void {
@@ -643,10 +671,7 @@ export class AreaHubStatusEditor extends LitElement {
           ? this.renderField(
               typeSchema[0] as FormSchemaItem,
               { type },
-              () => {},
-              {
-                disabled: true,
-              },
+              (value) => this.changeType(index, value.type),
             )
           : nothing
       }
@@ -664,7 +689,7 @@ export class AreaHubStatusEditor extends LitElement {
       }
       ${
         record && type === "template"
-          ? this.renderTemplateFields(item, record)
+          ? this.renderTemplateFields(feature, item, record, index)
           : nothing
       }
       ${
@@ -689,19 +714,97 @@ export class AreaHubStatusEditor extends LitElement {
   }
 
   private renderTemplateFields(
+    feature: FeatureObject,
     item: ItemReport,
     record: Record<string, unknown>,
+    index: number,
   ) {
-    const { yaml } = partitionProblems(
+    const form = templateFormState(record);
+    const controls = shownTemplateControls(form);
+    this.shown = { data: form.data, controls };
+    const { byControl, yaml } = partitionProblems(
       [...item.warnings, ...item.hints],
-      new Set(),
+      controls,
     );
+    const previews =
+      item.config.kind === "template"
+        ? previewTemplateFields(item.config, this._hass)
+        : {};
+    const change = (value: Record<string, unknown>) => {
+      const current = this.feature ?? feature;
+      const latest = featureItems(current)[index];
+      if (!isRecord(latest)) return;
+      const next = applyTemplateChange(
+        latest,
+        this.shown.data,
+        value,
+        this.shown.controls,
+      );
+      if (next) this.commitOpen(replaceItem(current, index, next));
+    };
+    const field = (
+      schema: FormSchemaItem,
+      options: { label?: string; helper?: string } = {},
+    ) =>
+      html`<div>
+        ${this.renderField(schema, form.data, change, options)}
+        ${this.renderProblems(byControl.get(schema.name))}
+      </div>`;
+    const templateField = (name: PreviewKey, label: string) => {
+      const preview = previews[name];
+      return html`<div>
+        ${this.renderField(
+          { name, selector: { template: { preview: false } } },
+          form.data,
+          change,
+          { label },
+        )}
+        ${
+          preview
+            ? html`<div class="template-preview" data-field=${name}>
+                ${preview}
+              </div>`
+            : nothing
+        }
+        ${this.renderProblems(byControl.get(name))}
+      </div>`;
+    };
     return html`
-      <p class="empty">Edit the fields of a template item in YAML.</p>
+      ${field({ name: "entity", selector: { entity: {} } })}
+      ${templateField("text", "Text")} ${templateField("active", "Active")}
+      ${templateField("icon", "Icon")} ${templateField("name", "Name")}
+      ${templateField("color", form.ruleItem ? "Active color" : "Icon color")}
+      <p class="note">
+        Templates run in the browser through
+        <a
+          href="https://github.com/Nerwyn/ha-nunjucks"
+          target="_blank"
+          rel="noopener noreferrer"
+          >ha-nunjucks</a
+        >, not Home Assistant's server-side templates. Results can differ from
+        Developer Tools; check the live result under each field.
+      </p>
+      ${
+        controls.has("hide_when_inactive")
+          ? field({ name: "hide_when_inactive", selector: { boolean: {} } })
+          : nothing
+      }
+      ${field(
+        {
+          name: "tap_action",
+          selector: {
+            ui_action: {
+              default_action: form.entityId ? "more-info" : "none",
+              actions: tapActions,
+            },
+          },
+        },
+        { helper: `Default: ${form.entityId ? "More info" : "None"}` },
+      )}
       ${this.renderYaml(
         conditionSummary(record.visibility),
         yaml,
-        "Edit visibility conditions and other YAML-only settings in YAML.",
+        "Edit visibility conditions, style_vars, and other YAML-only settings in YAML.",
       )}
     `;
   }
@@ -714,7 +817,7 @@ export class AreaHubStatusEditor extends LitElement {
   ) {
     const form = entityFormState(record);
     const controls = shownEntityControls(form);
-    this.shown = { form, controls };
+    this.shown = { data: form.data, controls };
     const { byControl, yaml } = partitionProblems(
       [...item.warnings, ...item.hints],
       controls,
@@ -726,7 +829,7 @@ export class AreaHubStatusEditor extends LitElement {
       if (!isRecord(latest)) return;
       const next = applyEntityChange(
         latest,
-        this.shown.form.data,
+        this.shown.data,
         value,
         this.shown.controls,
       );

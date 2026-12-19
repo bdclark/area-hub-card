@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import type { AreaHubStatusEditor } from "../../src/status/area-hub-status-editor";
 import { ensureCardForm } from "../../src/ha-feature-host";
+import { renderTemplateValue } from "../../src/template-render";
 import { makeHass, stateObject } from "./hass-fixture";
 
 vi.mock(import("../../src/ha-feature-host"), async (importOriginal) => ({
@@ -23,6 +24,10 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.mocked(ensureCardForm).mockReset().mockResolvedValue(undefined);
   vi.stubGlobal("CSS", { supports: () => true });
+  vi.mocked(renderTemplateValue).mockReset();
+  vi.mocked(renderTemplateValue).mockImplementation(
+    (_hass, template) => template,
+  );
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -402,7 +407,7 @@ describe("entity item view", () => {
 
   it("offers the entity item's controls with the right labels", async () => {
     const { editor } = await open({ type: "entity", entity: "light.a" });
-    expect(field(editor, "type")?.disabled).toBe(true);
+    expect(field(editor, "type")?.disabled).toBe(false);
     expect(field(editor, "type")?.data.type).toBe("entity");
     const label = (name: string) => field(editor, name)?.computeLabel();
     expect(label("entity")).toBe("Entity");
@@ -627,6 +632,425 @@ describe("entity item view", () => {
     expect(root(mounted.editor).querySelector(".yaml")?.textContent).toContain(
       "items[0].hide_when_inactive",
     );
+  });
+});
+
+describe("template item view", () => {
+  const template = {
+    type: "template",
+    entity: "light.a",
+    text: "{{ 1 }}",
+    active: "{{ 2 }}",
+    icon: "",
+    visibility: [{ condition: "state", state: "on" }],
+    mystery: [1],
+  };
+  const open = async (item: Record<string, unknown> = template) => {
+    vi.stubGlobal("haNunjucks", { env: {} });
+    const mounted = await mount(feature([item]));
+    rows(mounted.editor)[0]!.click();
+    await mounted.editor.updateComplete;
+    return mounted;
+  };
+  const previews = (editor: Element) =>
+    Object.fromEntries(
+      [...root(editor).querySelectorAll<HTMLElement>(".template-preview")].map(
+        (element) => [element.dataset.field, element.textContent?.trim()],
+      ),
+    );
+
+  it("offers the template item's controls in order, with the template selector", async () => {
+    const { editor } = await open();
+    const names = [...root(editor).querySelectorAll<Form>("ha-form")].map(
+      (form) => form.schema[0]!.name,
+    );
+    expect(names).toEqual([
+      "type",
+      "entity",
+      "text",
+      "active",
+      "icon",
+      "name",
+      "color",
+      "hide_when_inactive",
+      "tap_action",
+    ]);
+    for (const name of ["text", "active", "icon", "name", "color"])
+      expect(field(editor, name)?.schema[0]?.selector).toEqual({
+        template: { preview: false },
+      });
+    expect(field(editor, "entity")?.schema[0]).toMatchObject({
+      selector: { entity: {} },
+    });
+    expect(field(editor, "entity")?.schema[0]).not.toHaveProperty("required");
+    const label = (name: string) => field(editor, name)?.computeLabel();
+    expect(label("text")).toBe("Text");
+    expect(label("active")).toBe("Active");
+    expect(label("icon")).toBe("Icon");
+    expect(label("name")).toBe("Name");
+    expect(label("color")).toBe("Active color");
+    expect(field(editor, "tap_action")?.schema[0]?.selector).toMatchObject({
+      ui_action: { default_action: "more-info" },
+    });
+    expect(field(editor, "tap_action")?.computeHelper()).toBe(
+      "Default: More info",
+    );
+  });
+
+  it("labels the color by rule, and defaults the tap action to none without an entity", async () => {
+    const { editor } = await open({ type: "template", text: "{{ 1 }}" });
+    expect(field(editor, "color")?.computeLabel()).toBe("Icon color");
+    expect(field(editor, "tap_action")?.schema[0]?.selector).toMatchObject({
+      ui_action: { default_action: "none" },
+    });
+    expect(field(editor, "tap_action")?.computeHelper()).toBe("Default: None");
+  });
+
+  it("shows Hide when inactive only when active is set and not blank", async () => {
+    const withRule = await open();
+    expect(field(withRule.editor, "hide_when_inactive")).toBeDefined();
+    document.body.replaceChildren();
+    for (const active of [undefined, "", "  "]) {
+      const { editor } = await open({ type: "template", active });
+      expect(field(editor, "hide_when_inactive")).toBeUndefined();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("shows saved values and no placeholders in the controls", async () => {
+    const { editor } = await open();
+    expect(field(editor, "text")?.data.text).toBe("{{ 1 }}");
+    expect(field(editor, "icon")?.data.icon).toBe("");
+    expect(field(editor, "name")?.data.name).toBeUndefined();
+    expect(field(editor, "color")?.data.color).toBeUndefined();
+  });
+
+  it("previews each configured field under it and none for an unset one", async () => {
+    const { editor } = await open();
+    expect(Object.keys(previews(editor)).sort()).toEqual(["active", "text"]);
+    expect(previews(editor).active).toBe("Result: false");
+    expect(root(editor).querySelector(".template-preview[role]")).toBeNull();
+  });
+
+  it("follows hass: the preview recomputes on every state change", async () => {
+    const { editor } = await open();
+    vi.mocked(renderTemplateValue).mockImplementation(() => true);
+    editor.hass = makeHass([stateObject("light.a", "on")]);
+    await editor.updateComplete;
+    expect(previews(editor).active).toBe("Result: true");
+  });
+
+  it("names the default an empty result falls back to", async () => {
+    vi.mocked(renderTemplateValue).mockImplementation(() => "");
+    const { editor } = await open({
+      type: "template",
+      entity: "light.a",
+      icon: "{{ x }}",
+      name: "{{ x }}",
+    });
+    expect(previews(editor)).toEqual({
+      icon: "Empty: using the entity's icon",
+      name: "Empty: using the entity's name",
+    });
+  });
+
+  it("shows a field's warning under it, below its preview", async () => {
+    vi.mocked(renderTemplateValue).mockImplementation(() => {
+      throw new Error("boom");
+    });
+    const { editor } = await open({
+      type: "template",
+      color: "{{ x }}",
+    });
+    const form = field(editor, "color")!;
+    const wrapper = form.parentElement!;
+    expect(wrapper.querySelector(".template-preview")?.textContent).toContain(
+      "Not rendered",
+    );
+    const warning = wrapper.querySelector(".warning");
+    expect(warning?.textContent).toContain("template could not be rendered");
+    expect(
+      wrapper
+        .querySelector(".template-preview")!
+        .compareDocumentPosition(warning!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Plain text, never an alert that would announce on every state change.
+    expect(root(editor).querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("links the ha-nunjucks function list", async () => {
+    const { editor } = await open();
+    const link = root(editor).querySelector<HTMLAnchorElement>(".note a");
+    expect(link?.getAttribute("href")).toBe(
+      "https://github.com/Nerwyn/ha-nunjucks",
+    );
+    expect(link?.rel).toContain("noopener");
+  });
+
+  it("shows the engine diagnostic and no previews while the engine is missing", async () => {
+    const { editor } = await open();
+    vi.stubGlobal("haNunjucks", undefined);
+    editor.hass = makeHass([stateObject("light.a", "on")]);
+    await editor.updateComplete;
+    expect(root(editor).querySelector(".diagnostic")?.textContent).toContain(
+      "Template engine unavailable",
+    );
+    expect(previews(editor)).toEqual({});
+    expect(field(editor, "text")).toBeDefined();
+  });
+
+  it("writes a typed template and removes the key when it is cleared", async () => {
+    const { editor, emitted } = await open();
+    change(editor, "text", "{{ 5 }}");
+    expect(emitted.at(-1)).toEqual(feature([{ ...template, text: "{{ 5 }}" }]));
+    change(editor, "text", "");
+    const last = emitted.at(-1)!.items as Record<string, unknown>[];
+    expect(last[0]).not.toHaveProperty("text");
+    expect(last[0]).toMatchObject({ icon: "", mystery: [1] });
+  });
+
+  it("keeps an existing blank through an unrelated edit and writes no blank", async () => {
+    const { editor, emitted } = await open();
+    change(editor, "name", "Door");
+    expect(emitted.at(-1)).toEqual(feature([{ ...template, name: "Door" }]));
+    // The selector re-emitting its blank value is not an edit.
+    emitted.length = 0;
+    change(editor, "icon", "");
+    change(editor, "color", undefined);
+    expect(emitted).toHaveLength(0);
+  });
+
+  it("clears the entity by removing the key, without a diagnostic", async () => {
+    const { editor, emitted } = await open();
+    change(editor, "entity", "");
+    const item = (emitted.at(-1)!.items as Record<string, unknown>[])[0]!;
+    expect(item).not.toHaveProperty("entity");
+    expect(root(editor).querySelector(".diagnostic")).toBeNull();
+  });
+
+  it("toggles Hide when inactive and clears the key when turned off", async () => {
+    const { editor, emitted } = await open();
+    change(editor, "hide_when_inactive", true);
+    expect(emitted.at(-1)).toEqual(
+      feature([{ ...template, hide_when_inactive: true }]),
+    );
+    await editor.updateComplete;
+    change(editor, "hide_when_inactive", false);
+    expect(emitted.at(-1)).toEqual(feature([template]));
+  });
+
+  it("writes More info only when picked, and drops a blank navigation path", async () => {
+    const { editor, emitted } = await open();
+    change(editor, "tap_action", { action: "more-info" });
+    expect(emitted.at(-1)).toEqual(
+      feature([{ ...template, tap_action: { action: "more-info" } }]),
+    );
+    await editor.updateComplete;
+    change(editor, "tap_action", { action: "navigate", navigation_path: "" });
+    expect(
+      (emitted.at(-1)!.items as Record<string, unknown>[])[0]!.tap_action,
+    ).toEqual({ action: "navigate" });
+    await editor.updateComplete;
+    change(editor, "tap_action", undefined);
+    expect(emitted.at(-1)).toEqual(feature([template]));
+  });
+
+  it("shows the visibility summary and warnings for YAML-only fields", async () => {
+    const { editor } = await open({
+      ...template,
+      style_vars: { "--area-hub-status-gap": "4px" },
+    });
+    const yaml = root(editor).querySelector(".yaml")?.textContent ?? "";
+    expect(yaml).toContain("Shown only when 1 condition is met");
+    expect(yaml).toContain("items[0].style_vars");
+  });
+
+  it("shows no template fields' own warnings in the YAML section", async () => {
+    const { editor } = await open({ type: "template", entity: "nope" });
+    expect(root(editor).querySelector(".yaml")?.textContent).not.toContain(
+      "Invalid entity ID",
+    );
+    expect(
+      field(editor, "entity")?.parentElement?.querySelector(".warning")
+        ?.textContent,
+    ).toContain("Invalid entity ID");
+  });
+});
+
+describe("type changes", () => {
+  const entityItem = {
+    type: "entity",
+    entity: "light.a",
+    state_content: "state",
+    active_states: ["off"],
+    icon: "mdi:home",
+    name: [{ type: "area" }],
+    color: "red",
+    hide_when_inactive: true,
+    tap_action: { action: "none" },
+    visibility: [{ condition: "state", state: "on" }],
+    style_vars: { "--area-hub-status-gap": "4px" },
+    mystery: { keep: true },
+  };
+  const open = async (item: Record<string, unknown>) => {
+    vi.stubGlobal("haNunjucks", { env: {} });
+    const mounted = await mount(feature([item]));
+    rows(mounted.editor)[0]!.click();
+    await mounted.editor.updateComplete;
+    return mounted;
+  };
+  const switchTo = async (
+    mounted: Awaited<ReturnType<typeof open>>,
+    value: unknown,
+  ) => {
+    change(mounted.editor, "type", value);
+    await mounted.editor.updateComplete;
+  };
+  const lastItem = (emitted: Record<string, unknown>[]) =>
+    (emitted.at(-1)!.items as Record<string, unknown>[])[0]!;
+
+  it("offers Entity and Template, required so it cannot be cleared", async () => {
+    const { editor } = await open(entityItem);
+    const schema = field(editor, "type")!.schema[0]!;
+    expect(schema).toMatchObject({ required: true });
+    expect(schema.selector).toEqual({
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "entity", label: "Entity" },
+          { value: "template", label: "Template" },
+        ],
+      },
+    });
+  });
+
+  it("changes only the type, keeping the entity, common fields, and dormant fields", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    expect(lastItem(mounted.emitted)).toEqual({
+      ...entityItem,
+      type: "template",
+    });
+    expect(field(mounted.editor, "text")).toBeDefined();
+    expect(field(mounted.editor, "state_content")).toBeUndefined();
+    // The kept entity shows in the template item's picker.
+    expect(field(mounted.editor, "entity")?.data.entity).toBe("light.a");
+  });
+
+  it("does not convert fields between types", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    const item = lastItem(mounted.emitted);
+    expect(item).not.toHaveProperty("text");
+    expect(item.state_content).toBe("state");
+    expect(item).not.toHaveProperty("active");
+    expect(item.active_states).toEqual(["off"]);
+  });
+
+  it("restores the entity fields when switching back, with the template fields kept dormant", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    change(mounted.editor, "text", "{{ 1 }}");
+    change(mounted.editor, "active", "{{ 2 }}");
+    await switchTo(mounted, "entity");
+    expect(lastItem(mounted.emitted)).toEqual({
+      ...entityItem,
+      text: "{{ 1 }}",
+      active: "{{ 2 }}",
+    });
+    expect(field(mounted.editor, "state_content")?.data.state_content).toBe(
+      true,
+    );
+    expect(field(mounted.editor, "active_states")?.data.active_states).toEqual([
+      "off",
+    ]);
+    expect(field(mounted.editor, "text")).toBeUndefined();
+  });
+
+  it("warns for name parts on a template item, and clears the warning when switching back", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    const warning = () =>
+      field(mounted.editor, "name")?.parentElement?.querySelector(".warning")
+        ?.textContent ?? "";
+    expect(warning()).toContain("name parts work only on entity items");
+    // The control is empty, and the saved parts are untouched.
+    expect(field(mounted.editor, "name")?.data.name).toBeUndefined();
+    expect(lastItem(mounted.emitted).name).toEqual([{ type: "area" }]);
+    await switchTo(mounted, "entity");
+    expect(root(mounted.editor).textContent).not.toContain("name parts work");
+  });
+
+  it("warns for a templated icon on an entity item, and uses it again on a template item", async () => {
+    const mounted = await open({
+      type: "template",
+      entity: "light.a",
+      icon: "{{ 'mdi:star' }}",
+    });
+    await switchTo(mounted, "entity");
+    const warning = () =>
+      field(mounted.editor, "icon")?.parentElement?.querySelector(".warning")
+        ?.textContent ?? "";
+    expect(warning()).toContain("Templates work only on template items");
+    // The control shows nothing and the template is never displayed as an icon.
+    expect(field(mounted.editor, "icon")?.data.icon).toBeUndefined();
+    expect(lastItem(mounted.emitted).icon).toBe("{{ 'mdi:star' }}");
+    expect(root(mounted.editor).querySelector(".preview")).toBeNull();
+    await switchTo(mounted, "template");
+    expect(warning()).toBe("");
+    expect(field(mounted.editor, "icon")?.data.icon).toBe("{{ 'mdi:star' }}");
+  });
+
+  it("shows the stub's diagnostic when a template item without an entity becomes an entity item", async () => {
+    const mounted = await open({ type: "template", text: "{{ 1 }}" });
+    await switchTo(mounted, "entity");
+    expect(
+      root(mounted.editor).querySelector(".diagnostic")?.textContent,
+    ).toContain("entity: is required");
+    expect(lastItem(mounted.emitted)).toEqual({
+      type: "entity",
+      text: "{{ 1 }}",
+    });
+  });
+
+  it("warns that a kept Hide when inactive is ignored on an item without a rule", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    expect(root(mounted.editor).querySelector(".yaml")?.textContent).toContain(
+      "items[0].hide_when_inactive",
+    );
+    expect(lastItem(mounted.emitted).hide_when_inactive).toBe(true);
+  });
+
+  it("keeps the item open after a type change", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    expect(back(mounted.editor)).toBeDefined();
+    expect(rows(mounted.editor)).toHaveLength(0);
+  });
+
+  it.each([undefined, null, "", "area", "nope", 3])(
+    "ignores %s as a type, keeping the item as it is",
+    async (value) => {
+      const mounted = await open(entityItem);
+      await switchTo(mounted, value);
+      expect(mounted.emitted).toHaveLength(0);
+    },
+  );
+
+  it("does nothing when the same type is chosen again", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "entity");
+    expect(mounted.emitted).toHaveLength(0);
+  });
+
+  it("returns to the list when YAML changes the open item after a switch", async () => {
+    const mounted = await open(entityItem);
+    await switchTo(mounted, "template");
+    // The editor's own echo keeps the item open.
+    mounted.editor.setConfig(mounted.emitted.at(-1));
+    await mounted.editor.updateComplete;
+    expect(back(mounted.editor)).toBeDefined();
   });
 });
 
