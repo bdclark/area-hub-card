@@ -3,7 +3,7 @@ import { isValidEntityId } from "../entity-id";
 import { hasTemplateSyntax, interpretTemplateResult } from "../template-syntax";
 import { normalizeColor, normalizeIcon } from "./entity-fields";
 import type { Problem } from "./problems";
-import { parseCommonFields } from "./common-fields";
+import { type StyleEntries, parseCommonFields } from "./common-fields";
 import type { TapConfig } from "./tap-action";
 import type { Condition } from "./conditions";
 
@@ -44,6 +44,8 @@ export interface TemplateItemConfig {
   /** Usable conditions only; the default entity is the item's `entity`. */
   visibility: Condition[];
   tap: TapConfig;
+  /** Item-scope `style_vars` as written; checked and rendered per update. */
+  styleVars: StyleEntries;
   problems: Problem[];
 }
 
@@ -199,11 +201,13 @@ export function parseTemplateItem(
     hideWhenInactive: common.hideWhenInactive,
     visibility: common.visibility,
     tap: common.tap,
+    styleVars: common.styleVars,
     problems: [
       ...problems,
       ...common.hideProblems,
       ...common.tapProblems,
       ...common.visibilityProblems,
+      ...common.styleProblems,
     ],
   };
 }

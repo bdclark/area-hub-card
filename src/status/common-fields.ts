@@ -1,10 +1,42 @@
+import { isRecord } from "../is-record";
 import type { Condition, StateLookup } from "./conditions";
 import { conditionsMet } from "./conditions";
 import type { Problem } from "./problems";
 import { type TapConfig, parseTapAction } from "./tap-action";
 import { parseHideWhenInactive, parseVisibility } from "./visibility-config";
 
+/** Raw `style_vars` entries, kept as written; each value is checked per update. */
+export type StyleEntries = Readonly<Record<string, unknown>>;
+
+export const noStyleEntries: StyleEntries = Object.freeze({});
+
+/**
+ * Read a `style_vars` map. Nullish means none; anything but a map is a warning
+ * and counts as empty, so one bad field never affects the rest of the item.
+ */
+export function parseStyleEntries(
+  raw: unknown,
+  path: string,
+): { entries: StyleEntries; problem?: Problem } {
+  if (raw === undefined || raw === null) return { entries: noStyleEntries };
+  if (!isRecord(raw))
+    return {
+      entries: noStyleEntries,
+      problem: {
+        level: "warning",
+        path,
+        message:
+          "must be a map of CSS custom-property names to values; it is ignored",
+      },
+    };
+  // A fresh copy per parse: style caches key on this object, so a map the
+  // user mutates in place and sets again never reuses stale prepared values.
+  return { entries: { ...raw } };
+}
+
 export interface CommonFields {
+  styleVars: StyleEntries;
+  styleProblems: Problem[];
   tap: TapConfig;
   /** True only on a rule item; a plain item ignores the setting. */
   hideWhenInactive: boolean;
@@ -48,7 +80,10 @@ export function parseCommonFields(
     defaultEntity,
     `${base}.visibility`,
   );
+  const style = parseStyleEntries(raw.style_vars, `${base}.style_vars`);
   return {
+    styleVars: style.entries,
+    styleProblems: style.problem ? [style.problem] : [],
     tap: tap.tap,
     hideWhenInactive: hide.value && isRuleItem,
     visibility: visibility.conditions,

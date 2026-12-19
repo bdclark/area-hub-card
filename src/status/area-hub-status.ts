@@ -1,5 +1,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
+import { applyStyleVars } from "../style-vars";
 import { parseStatusConfig, type StatusConfig } from "./config";
 import { type ItemView, resolveRow, type RowView, sameRow } from "./item-view";
 import { getStubConfig, registerStatusFeature } from "./registration";
@@ -165,6 +167,7 @@ export class AreaHubStatus extends LitElement {
   private row: RowView | undefined;
   private _hass: unknown;
   private _context: { area_id?: string } = {};
+  private appliedHostVars: ReadonlyMap<string, string> = new Map();
 
   constructor() {
     super();
@@ -217,9 +220,11 @@ export class AreaHubStatus extends LitElement {
   }
 
   protected override updated(): void {
-    const height = this.row?.itemHeight;
-    if (height === undefined) this.style.removeProperty("--feature-height");
-    else this.style.setProperty("--feature-height", `${height}px`);
+    // Feature style overrides and `item_height` share this one path, so an
+    // override that disappears is removed rather than left stale.
+    const next = this.row?.hostVars ?? new Map<string, string>();
+    applyStyleVars(this, this.appliedHostVars, next);
+    this.appliedHostVars = next;
   }
 
   protected override render() {
@@ -256,17 +261,23 @@ export class AreaHubStatus extends LitElement {
   }
 
   private renderItem(item: ItemView) {
-    const style = item.color
-      ? item.appearance === "active"
-        ? `--area-hub-status-active-color: ${item.color}`
-        : `--area-hub-status-plain-color: ${item.color}`
-      : nothing;
+    // Set one property at a time, never through a style string, so a value
+    // cannot add declarations of its own. Overrides go in last, so they win
+    // over the item's `color` when both set the same variable.
+    const style: Record<string, string> = {};
+    if (item.color)
+      style[
+        item.appearance === "active"
+          ? "--area-hub-status-active-color"
+          : "--area-hub-status-plain-color"
+      ] = item.color;
+    for (const [key, value] of item.styleVars) style[key] = value;
     const chip = item.chipText !== undefined;
     return html`<div
       class="item ${chip ? "chip" : "indicator"} ${item.appearance}"
       role="listitem"
       title=${item.label}
-      style=${style}
+      style=${Object.keys(style).length ? styleMap(style) : nothing}
     >
       ${
         item.iconState

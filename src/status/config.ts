@@ -1,7 +1,12 @@
 import { isRecord } from "../is-record";
 import { isValidEntityId } from "../entity-id";
 import { effectiveActiveStates } from "./appearance";
-import { parseCommonFields } from "./common-fields";
+import {
+  type StyleEntries,
+  parseCommonFields,
+  parseStyleEntries,
+} from "./common-fields";
+import { dropHeightStyles } from "./style-schema";
 import type { Condition } from "./conditions";
 import {
   type ItemName,
@@ -40,6 +45,8 @@ export interface EntityItemConfig {
   /** Usable conditions only; unusable ones were skipped with a warning. */
   visibility: Condition[];
   tap: TapConfig;
+  /** Item-scope `style_vars` as written; checked and rendered per update. */
+  styleVars: StyleEntries;
   problems: Problem[];
 }
 
@@ -56,6 +63,11 @@ export interface StatusConfig {
   alignment: Alignment;
   /** Requested height in pixels; undefined follows the style and 32 px chain. */
   itemHeight: number | undefined;
+  /**
+   * Feature-scope `style_vars` as written, minus the height values that
+   * `item_height` overrides; checked and rendered per update.
+   */
+  styleVars: StyleEntries;
   items: ItemConfig[];
   /** Problems with the feature object itself, not with one item. */
   problems: Problem[];
@@ -109,6 +121,7 @@ function parseEntityItem(
     hideWhenInactive: common.hideWhenInactive,
     visibility: common.visibility,
     tap: common.tap,
+    styleVars: common.styleVars,
     problems: [
       ...[icon, name, color, active, content].flatMap((f) =>
         f.problem ? [f.problem] : [],
@@ -116,6 +129,7 @@ function parseEntityItem(
       ...common.tapProblems,
       ...common.hideProblems,
       ...common.visibilityProblems,
+      ...common.styleProblems,
     ],
   };
 }
@@ -192,8 +206,26 @@ export function parseStatusConfig(raw: unknown): StatusConfig {
   const problems: Problem[] = [];
   const alignment = parseAlignment(raw.alignment, problems);
   const itemHeight = parseItemHeight(raw.item_height, problems);
+  const style = parseStyleEntries(raw.style_vars, "style_vars");
+  if (style.problem) problems.push(style.problem);
+  let styleVars = style.entries;
+  if (itemHeight !== undefined) {
+    // `item_height` always wins, so the feature-local height values are
+    // dropped before they are checked or applied, whatever order the
+    // properties are set in.
+    const dropped = dropHeightStyles(styleVars);
+    if (dropped.removed) {
+      styleVars = dropped.entries;
+      problems.push({
+        level: "warning",
+        path: "item_height",
+        message:
+          "takes precedence over the height set in style_vars, which is ignored",
+      });
+    }
+  }
   const items = ((raw.items as unknown[] | null | undefined) ?? []).map(
     (item, index) => parseItem(item, index),
   );
-  return { alignment, itemHeight, items, problems };
+  return { alignment, itemHeight, styleVars, items, problems };
 }

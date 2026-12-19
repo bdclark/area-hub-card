@@ -642,3 +642,243 @@ test("template items disappear with a diagnostic when the engine is removed, and
     await setFixtureState(page, "on");
   }
 });
+
+const computed = (locator: Locator, property: string) =>
+  locator.evaluate(
+    (element, name) => getComputedStyle(element).getPropertyValue(name),
+    property,
+  );
+
+test("style overrides: precedence, solid active surface, outlined look, templates and item-scope rejection", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const feature = await showStatus(page, {
+    style_vars: { "--area-hub-status-active-color": "rgb(10, 20, 30)" },
+    items: [
+      // The feature value tints a rule item; no item override.
+      entityItem("light.harness_light"),
+      // The item's color beats the feature value for this item only.
+      entityItem("switch.harness_switch", { color: "rgb(200, 0, 0)" }),
+      // A solid surface with a contrasting icon, and an item-local override of
+      // the active color that beats both the feature value and `color`.
+      entityItem("input_boolean.harness_light", {
+        color: "rgb(200, 0, 0)",
+        style_vars: {
+          "--area-hub-status-active-color": "rgb(0, 100, 0)",
+          "--area-hub-status-active-background-opacity": "1",
+          "--area-hub-status-active-icon-color": "rgb(255, 255, 255)",
+        },
+      }),
+      // Outlined look: transparent surface and a border; height unchanged.
+      entityItem("sensor.harness_humidity", {
+        style_vars: {
+          "--area-hub-status-neutral-background": "transparent",
+          "--area-hub-status-item-border": "2px solid rgb(1, 2, 3)",
+        },
+      }),
+      // A template that follows state, and a gap at item scope that warns.
+      entityItem("sensor.harness_power_a", {
+        style_vars: {
+          "--area-hub-status-plain-color":
+            "{{ 'rgb(5, 6, 7)' if is_state('light.harness_light', 'on') else 'not a color' }}",
+          "--area-hub-status-gap": "40px",
+        },
+      }),
+    ],
+  });
+  try {
+    await setFixtureState(page, "on");
+    await expect(items(feature)).toHaveCount(5);
+    const tint = async (index: number) =>
+      computed(items(feature).nth(index), "background-color");
+    // The tint is a color-mix, which serializes in its own color space, so
+    // compare against the same mix made by hand.
+    const solid = async (color: string) =>
+      page.evaluate((value) => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = value;
+        document.body.append(probe);
+        const result = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return result;
+      }, color);
+    const mix = (color: string, percent: number) =>
+      solid(`color-mix(in srgb, ${color} ${percent}%, transparent)`);
+    expect(await tint(2)).toBe(await mix("rgb(0, 100, 0)", 100));
+    expect(await tint(0)).toBe(await mix("rgb(10, 20, 30)", 20));
+    expect(await tint(1)).toBe(await mix("rgb(200, 0, 0)", 20));
+    expect(
+      await computed(items(feature).nth(2).locator("ha-state-icon"), "color"),
+    ).toBe("rgb(255, 255, 255)");
+
+    const outlined = items(feature).nth(3);
+    await expect(outlined).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(outlined).toHaveCSS("border-top-width", "2px");
+    expect((await outlined.boundingBox())?.height).toBe(32);
+
+    // The item-scope gap warns and leaves the row's spacing unchanged.
+    const first = (await items(feature).nth(0).boundingBox())!;
+    const second = (await items(feature).nth(1).boundingBox())!;
+    expect(second.x - (first.x + first.width)).toBe(6);
+    expect(
+      (await featureProblems(feature)).map((p) => `${p.path}: ${p.message}`),
+    ).toEqual([
+      'items[4].style_vars["--area-hub-status-gap"]: not allowed at item scope',
+    ]);
+
+    // The template follows state; an unusable result removes the override
+    // and warns.
+    await expect(items(feature).nth(4).locator("ha-state-icon")).toHaveCSS(
+      "color",
+      "rgb(5, 6, 7)",
+    );
+    await setFixtureState(page, "off");
+    await expect
+      .poll(async () =>
+        (await featureProblems(feature)).map((p) => p.path).sort(),
+      )
+      .toEqual([
+        'items[4].style_vars["--area-hub-status-gap"]',
+        'items[4].style_vars["--area-hub-status-plain-color"]',
+      ]);
+    expect(errors).toEqual([]);
+  } finally {
+    await setFixtureState(page, "on");
+  }
+});
+
+test("the active color is inherited from the host card or a theme, and an item color still wins", async ({
+  page,
+}) => {
+  const session = readSession();
+  const { dashboard, card } = featureDashboard(session);
+  const status = (extra: Record<string, unknown>[] = []) => [
+    {
+      type: "custom:area-hub-status",
+      items: [
+        entityItem("light.harness_light"),
+        entityItem("switch.harness_switch", { color: "rgb(200, 0, 0)" }),
+        ...extra,
+      ],
+    },
+  ];
+  // Two cards on one dashboard: only the first sets the variable.
+  const other = structuredClone(card);
+  Object.assign(card, {
+    features: status(),
+    style_vars: { "--area-hub-status-active-color": "rgb(10, 20, 30)" },
+  });
+  Object.assign(other, { features: status(), style_vars: {} });
+  await resetEditor(page, session);
+  // `resetEditor` expects a single card, so the second one is saved after it.
+  dashboard.views[0]!.sections[0]!.cards.push(other);
+  await page.evaluate(
+    async ({ url_path, config }) => {
+      const root = document.querySelector("home-assistant") as HTMLElement & {
+        hass: {
+          callWS: (message: Record<string, unknown>) => Promise<unknown>;
+        };
+      };
+      await root.hass.callWS({
+        type: "lovelace/config/save",
+        url_path,
+        config,
+      });
+    },
+    { url_path: session.dashboard, config: dashboard },
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const features = page.locator("area-hub-card area-hub-status");
+  await expect(features).toHaveCount(2);
+  const [own, unrelated] = [features.nth(0), features.nth(1)];
+  try {
+    await setFixtureState(page, "on");
+    await expect(items(own)).toHaveCount(2);
+    await expect(items(unrelated)).toHaveCount(2);
+    // The tint is a color-mix; compare against the same mix made by hand.
+    const mix = (color: string) =>
+      page.evaluate((value) => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = `color-mix(in srgb, ${value} 20%, transparent)`;
+        document.body.append(probe);
+        const result = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return result;
+      }, color);
+    const tint = (feature: Locator, index: number) =>
+      computed(items(feature).nth(index), "background-color");
+    const themeless = await tint(unrelated, 0);
+
+    // The host card's variable reaches its own feature only.
+    expect(await tint(own, 0)).toBe(await mix("rgb(10, 20, 30)"));
+    expect(themeless).not.toBe(await mix("rgb(10, 20, 30)"));
+    expect(await tint(own, 1)).toBe(await mix("rgb(200, 0, 0)"));
+
+    // A theme sets variables on the document root, and every feature inherits
+    // them. The harness has no theme switch, so this sets the variable on the
+    // root as a theme would; it emulates the theme rather than applying one.
+    await page.evaluate(() =>
+      document.documentElement.style.setProperty(
+        "--area-hub-status-active-color",
+        "rgb(0, 90, 0)",
+      ),
+    );
+    try {
+      expect(await tint(unrelated, 0)).toBe(await mix("rgb(0, 90, 0)"));
+      // The host card's own setting is closer than the theme.
+      expect(await tint(own, 0)).toBe(await mix("rgb(10, 20, 30)"));
+      // An item's color still wins, for that item only.
+      expect(await tint(unrelated, 1)).toBe(await mix("rgb(200, 0, 0)"));
+      expect(await tint(own, 1)).toBe(await mix("rgb(200, 0, 0)"));
+    } finally {
+      await page.evaluate(() =>
+        document.documentElement.style.removeProperty(
+          "--area-hub-status-active-color",
+        ),
+      );
+    }
+  } finally {
+    await setFixtureState(page, "on");
+  }
+});
+
+test("a feature style height is ignored with a warning once item_height is set", async ({
+  page,
+}) => {
+  const feature = await showStatus(page, {
+    style_vars: { "--feature-height": "28px", "--area-hub-status-gap": "10px" },
+    items: [
+      entityItem("light.harness_light"),
+      entityItem("switch.harness_switch"),
+    ],
+  });
+  await expect
+    .poll(async () => (await items(feature).first().boundingBox())?.height)
+    .toBe(28);
+  const withHeight = await showStatus(page, {
+    item_height: 40,
+    style_vars: { "--feature-height": "28px", "--area-hub-status-gap": "10px" },
+    items: [
+      entityItem("light.harness_light"),
+      entityItem("switch.harness_switch"),
+    ],
+  });
+  await expect
+    .poll(async () => (await items(withHeight).first().boundingBox())?.height)
+    .toBe(40);
+  const first = (await items(withHeight).nth(0).boundingBox())!;
+  const second = (await items(withHeight).nth(1).boundingBox())!;
+  // Other feature style values still apply.
+  expect(second.x - (first.x + first.width)).toBe(10);
+  expect(await featureProblems(withHeight)).toEqual([
+    {
+      level: "warning",
+      path: "item_height",
+      message:
+        "takes precedence over the height set in style_vars, which is ignored",
+    },
+  ]);
+});

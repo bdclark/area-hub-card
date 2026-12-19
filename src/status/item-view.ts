@@ -23,6 +23,7 @@ import { isTemplateEngineReady } from "../template-render";
 import { resolveTemplateItem } from "./template-item-view";
 import { isItemVisible } from "./common-fields";
 import { type TapDispatch, resolveTap, sameDispatch } from "./tap-action";
+import { resolveFeatureStyles, resolveItemStyles } from "./style-overrides";
 
 /** Everything the renderer needs for one visible item. */
 export interface ItemView {
@@ -49,6 +50,11 @@ export interface ItemView {
   iconEntry: unknown;
   /** CSS color from `color`: the active color of a rule item or a plain item's icon. */
   color: string | undefined;
+  /**
+   * Accepted item-scope `style_vars`, applied after `color` on the same
+   * element so an item-local override wins.
+   */
+  styleVars: ReadonlyMap<string, string>;
   label: string;
   /** What a tap fires; undefined makes the item passive. */
   tap: TapDispatch | undefined;
@@ -58,6 +64,12 @@ export interface ItemView {
 export interface RowView {
   alignment: Alignment;
   itemHeight: number | undefined;
+  /**
+   * Custom properties for the feature's host element: accepted feature-scope
+   * `style_vars`, and `--feature-height` from `item_height` when it is set
+   * (its competing style values were already dropped).
+   */
+  hostVars: ReadonlyMap<string, string>;
   /** Accessible name for the list; undefined while no item is rendered. */
   listName: string | undefined;
   items: ItemView[];
@@ -69,13 +81,19 @@ export interface StatusContext {
   area_id?: string;
 }
 
-/** A view plus whether the item renders; hidden items still report problems. */
-interface Resolved {
-  view: ItemView;
+/**
+ * A view before item-scope styles, which `resolveRow` adds exactly once, plus
+ * whether the item renders; hidden items still report problems.
+ */
+export interface Resolved {
+  view: Omit<ItemView, "styleVars">;
   visible: boolean;
 }
 
-function buildEntityView(item: EntityItemConfig, hass: StatusHass): ItemView {
+function buildEntityView(
+  item: EntityItemConfig,
+  hass: StatusHass,
+): Resolved["view"] {
   const state = entityStateOf(hass, item.entityId);
   const activeStates = effectiveActiveStates(item.entityId, item.activeStates);
   const appearance = entityAppearance(state, activeStates);
@@ -176,6 +194,11 @@ export function resolveRow(
   const hass = narrowHass(rawHass);
   const items: ItemView[] = [];
   const problems = [...config.problems];
+  // Style templates need a usable `hass`, like every other template.
+  const featureStyles = hass
+    ? resolveFeatureStyles(config.styleVars, rawHass)
+    : undefined;
+  problems.push(...(featureStyles?.problems ?? []));
   // Re-checked on every update: another card can load a working engine, or
   // remove it, at any time.
   const engineReady = isTemplateEngineReady();
@@ -188,13 +211,29 @@ export function resolveRow(
       });
       continue;
     }
-    const resolved = !hass
-      ? undefined
-      : item.kind === "entity"
+    const built =
+      hass && item.kind === "entity"
         ? entityItemView(item, hass)
-        : item.kind === "template"
+        : hass && item.kind === "template"
           ? resolveTemplateItem(item, hass, rawHass)
           : undefined;
+    let resolved: { view: ItemView; visible: boolean } | undefined;
+    if (built && item.kind !== "rejected") {
+      const styles = resolveItemStyles(
+        item.styleVars,
+        item.index,
+        rawHass,
+        item.entityId,
+      );
+      resolved = {
+        visible: built.visible,
+        view: {
+          ...built.view,
+          styleVars: styles.values,
+          problems: [...built.view.problems, ...styles.problems],
+        },
+      };
+    }
     // A hidden item still contributes its problems, so the editor can report them.
     if (resolved?.visible) items.push(resolved.view);
     problems.push(...(resolved?.view.problems ?? item.problems));
@@ -204,6 +243,7 @@ export function resolveRow(
   return {
     alignment: config.alignment,
     itemHeight: config.itemHeight,
+    hostVars: hostVars(config, featureStyles?.values),
     listName: items.length
       ? areaName
         ? `${areaName} status`
@@ -212,6 +252,23 @@ export function resolveRow(
     items,
     problems,
   };
+}
+
+function hostVars(
+  config: StatusConfig,
+  styles: ReadonlyMap<string, string> | undefined,
+): ReadonlyMap<string, string> {
+  const vars = new Map(styles);
+  if (config.itemHeight !== undefined)
+    vars.set("--feature-height", `${config.itemHeight}px`);
+  return vars;
+}
+
+function sameVars(
+  a: ReadonlyMap<string, string>,
+  b: ReadonlyMap<string, string>,
+): boolean {
+  return a.size === b.size && [...a].every(([key, v]) => b.get(key) === v);
 }
 
 function sameProblems(a: readonly Problem[], b: readonly Problem[]): boolean {
@@ -237,6 +294,7 @@ function sameItem(a: ItemView, b: ItemView): boolean {
     a.iconState === b.iconState &&
     a.iconEntry === b.iconEntry &&
     a.color === b.color &&
+    sameVars(a.styleVars, b.styleVars) &&
     a.label === b.label &&
     sameDispatch(a.tap, b.tap) &&
     sameProblems(a.problems, b.problems)
@@ -248,6 +306,7 @@ export function sameRow(a: RowView, b: RowView): boolean {
   return (
     a.alignment === b.alignment &&
     a.itemHeight === b.itemHeight &&
+    sameVars(a.hostVars, b.hostVars) &&
     a.listName === b.listName &&
     a.items.length === b.items.length &&
     a.items.every((item, i) => sameItem(item, b.items[i] as ItemView)) &&

@@ -6,7 +6,7 @@ import {
   notFoundIcon,
   unavailableChipText,
 } from "./identity";
-import type { ItemView } from "./item-view";
+import type { Resolved } from "./item-view";
 import type { Problem } from "./problems";
 import { resolveTap } from "./tap-action";
 import {
@@ -28,7 +28,7 @@ export function resolveTemplateItem(
   item: TemplateItemConfig,
   hass: StatusHass,
   rawHass: unknown,
-): { view: ItemView; visible: boolean } {
+): Resolved {
   const base = `items[${item.index}]`;
   const problems: Problem[] = [...item.problems];
   const { entityId } = item;
@@ -69,7 +69,7 @@ export function resolveTemplateItem(
     .filter((part) => part)
     .join(", ");
 
-  const view: ItemView = {
+  const view: Resolved["view"] = {
     index: item.index,
     entityId,
     appearance,
