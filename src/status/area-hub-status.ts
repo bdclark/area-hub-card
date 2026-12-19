@@ -4,6 +4,7 @@ import { parseStatusConfig, type StatusConfig } from "./config";
 import { type ItemView, resolveRow, type RowView, sameRow } from "./item-view";
 import { getStubConfig, registerStatusFeature } from "./registration";
 import { isRecord } from "../config";
+import type { TapDispatch } from "./tap-action";
 
 /**
  * The Area Hub Status card feature. It only renders and coordinates updates:
@@ -74,7 +75,7 @@ export class AreaHubStatus extends LitElement {
       );
       color: var(--area-hub-status-active-icon-color, var(--_active-color));
     }
-    .item:focus-visible {
+    .target:focus-visible {
       /* Drawn inside the item, because the scroll container clips an outer
          ring. The inset card-colored band keeps it visible on a solid
          primary-colored active surface. */
@@ -112,6 +113,22 @@ export class AreaHubStatus extends LitElement {
     ha-state-icon {
       display: flex;
       flex: none;
+    }
+    .target {
+      /* A native button laid over the item: the item keeps its own layout and
+         the button supplies the role, keyboard activation, and focus. */
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: inherit;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
     .marker {
       position: absolute;
@@ -223,6 +240,21 @@ export class AreaHubStatus extends LitElement {
     </div>`;
   }
 
+  private fireAction(tap: TapDispatch): void {
+    // Home Assistant's hass-action handler resolves the More-info target from
+    // tap_action.entity, then entity, and owns navigation and confirmation.
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          config: { entity: tap.entity, tap_action: tap.tapAction },
+          action: "tap",
+        },
+      }),
+    );
+  }
+
   private renderItem(item: ItemView) {
     const style = item.color
       ? item.appearance === "active"
@@ -257,7 +289,16 @@ export class AreaHubStatus extends LitElement {
             >`
           : nothing
       }
-      <span class="sr-only">${item.label}</span>
+      ${
+        item.tap
+          ? html`<button
+              class="target"
+              type="button"
+              aria-label=${item.label}
+              @click=${() => item.tap && this.fireAction(item.tap)}
+            ></button>`
+          : html`<span class="sr-only">${item.label}</span>`
+      }
     </div>`;
   }
 }

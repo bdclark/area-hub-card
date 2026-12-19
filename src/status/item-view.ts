@@ -18,6 +18,7 @@ import {
   narrowHass,
 } from "./hass";
 import type { Problem } from "./problems";
+import { type TapDispatch, resolveTap, sameDispatch } from "./tap-action";
 
 export const notFoundIcon = "mdi:link-variant-off";
 
@@ -49,6 +50,8 @@ export interface ItemView {
   /** CSS color from `color`: the active color of a rule item or a plain item's icon. */
   color: string | undefined;
   label: string;
+  /** What a tap fires; undefined makes the item passive. */
+  tap: TapDispatch | undefined;
   problems: Problem[];
 }
 
@@ -71,6 +74,13 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
   const activeStates = effectiveActiveStates(item.entityId, item.activeStates);
   const appearance = entityAppearance(state, activeStates);
   const problems = [...item.problems];
+  const tap = resolveTap(
+    item.tap,
+    item.entityId,
+    hass,
+    `items[${item.index}].tap_action`,
+  );
+  problems.push(...tap.problems);
 
   if (!state) {
     problems.push({
@@ -92,6 +102,7 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
       iconEntry: undefined,
       color: undefined,
       label: `${name}, Not found`,
+      tap: tap.dispatch,
       problems,
     };
   }
@@ -123,6 +134,7 @@ function entityItemView(item: EntityItemConfig, hass: StatusHass): ItemView {
         ? item.color
         : undefined,
     label: stateText ? `${name}, ${stateText}` : name,
+    tap: tap.dispatch,
     problems,
   };
 }
@@ -185,6 +197,7 @@ function sameItem(a: ItemView, b: ItemView): boolean {
     a.iconEntry === b.iconEntry &&
     a.color === b.color &&
     a.label === b.label &&
+    sameDispatch(a.tap, b.tap) &&
     sameProblems(a.problems, b.problems)
   );
 }

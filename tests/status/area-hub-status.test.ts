@@ -27,6 +27,10 @@ async function mount(
 
 const row = (element: Element) =>
   element.shadowRoot!.querySelector<HTMLElement>(".row")!;
+/** The item's label for assistive technology, whether passive or a button. */
+const labelOf = (item: Element | undefined) =>
+  item?.querySelector(".sr-only")?.textContent ??
+  item?.querySelector("button")?.getAttribute("aria-label");
 const items = (element: Element) => [
   ...element.shadowRoot!.querySelectorAll<HTMLElement>(".item"),
 ];
@@ -34,7 +38,16 @@ const items = (element: Element) => [
 describe("rendering", () => {
   it("renders a named list of passive items with hidden label text and a title", async () => {
     const { element } = await mount(
-      { items: [{ type: "entity", entity: "light.a", name: "Lamp" }] },
+      {
+        items: [
+          {
+            type: "entity",
+            entity: "light.a",
+            name: "Lamp",
+            tap_action: { action: "none" },
+          },
+        ],
+      },
       [stateObject("light.a", "on")],
     );
     expect(row(element).getAttribute("role")).toBe("list");
@@ -102,7 +115,7 @@ describe("rendering", () => {
       const marker = item?.querySelector(".marker");
       expect(marker?.textContent).toBe("?");
       expect(marker?.getAttribute("aria-hidden")).toBe("true");
-      expect(item?.querySelector(".sr-only")?.textContent).not.toContain("?");
+      expect(labelOf(item)).not.toContain("?");
     }
     expect(gone?.querySelector("ha-icon")?.getAttribute("aria-hidden")).toBe(
       "true",
@@ -374,8 +387,7 @@ describe("chips", () => {
     const text = item?.querySelector(".chip-text");
     expect(text?.textContent).toBe("21.5");
     expect(text?.getAttribute("aria-hidden")).toBe("true");
-    expect(item?.querySelector(".sr-only")?.textContent).toBe("Temp, 21.5");
-    expect(item?.querySelector("button")).toBeNull();
+    expect(labelOf(item)).toBe("Temp, 21.5");
   });
 
   it("shows a dash without a marker while unavailable, and keeps the full text in the title", async () => {
@@ -386,7 +398,7 @@ describe("chips", () => {
     expect(item?.querySelector(".chip-text")?.textContent).toBe("—");
     expect(item?.querySelector(".marker")).toBeNull();
     expect(item?.getAttribute("title")).toBe("Temp, Unavailable");
-    expect(item?.querySelector(".sr-only")?.textContent).not.toContain("—");
+    expect(labelOf(item)).not.toContain("—");
   });
 
   it("updates the text on a state change and stays a chip", async () => {
@@ -438,9 +450,9 @@ describe("static styles", () => {
     expect(css()).toMatch(/scrollbar-width:\s*thin/);
   });
 
-  it("draws a two-tone focus ring inside the item", () => {
-    expect(css()).toMatch(/\.item:focus-visible\s*{[^}]*outline-offset:\s*-/);
-    expect(css()).toMatch(/\.item:focus-visible\s*{[^}]*box-shadow:\s*inset/);
+  it("draws a two-tone focus ring on the button, inside the item", () => {
+    expect(css()).toMatch(/\.target:focus-visible\s*{[^}]*outline-offset:\s*-/);
+    expect(css()).toMatch(/\.target:focus-visible\s*{[^}]*box-shadow:\s*inset/);
   });
 
   it("caps chip width and truncates only the text", () => {
@@ -463,5 +475,142 @@ describe("static styles", () => {
 
   it("adjusts borders for forced colors", () => {
     expect(css()).toMatch(/@media \(forced-colors: active\)[\s\S]*Highlight/);
+  });
+});
+
+describe("tap actions", () => {
+  const buttons = (element: Element) => [
+    ...element.shadowRoot!.querySelectorAll<HTMLButtonElement>("button"),
+  ];
+
+  it("renders an interactive item as a labelled native button in its list item", async () => {
+    const { element } = await mount(
+      { items: [{ type: "entity", entity: "light.a", name: "Lamp" }] },
+      [stateObject("light.a", "on")],
+    );
+    const [item] = items(element);
+    const [button] = buttons(element);
+    expect(item?.getAttribute("role")).toBe("listitem");
+    expect(button?.parentElement).toBe(item);
+    expect(button?.type).toBe("button");
+    expect(button?.getAttribute("aria-label")).toBe("Lamp, On");
+    expect(item?.getAttribute("title")).toBe("Lamp, On");
+    // The button carries the label, so no hidden duplicate is read.
+    expect(item?.querySelector(".sr-only")).toBeNull();
+  });
+
+  it("renders passive items with hidden text and no button or tab stop", async () => {
+    const { element } = await mount(
+      {
+        items: [
+          { type: "entity", entity: "light.a", tap_action: { action: "none" } },
+          { type: "entity", entity: "light.gone" },
+          {
+            type: "entity",
+            entity: "light.a",
+            tap_action: { action: "toggle" },
+          },
+        ],
+      },
+      [stateObject("light.a", "on")],
+    );
+    expect(buttons(element)).toHaveLength(0);
+    for (const item of items(element)) {
+      expect(item.querySelector(".sr-only")).not.toBeNull();
+      expect(item.hasAttribute("tabindex")).toBe(false);
+    }
+  });
+
+  it("fires hass-action with the default More-info for the item's entity", async () => {
+    const { element } = await mount(
+      { items: [{ type: "entity", entity: "light.a" }] },
+      [stateObject("light.a", "on")],
+    );
+    const listener = vi.fn();
+    element.addEventListener("hass-action", listener);
+    buttons(element)[0]!.click();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const event = listener.mock.calls[0]![0] as CustomEvent;
+    expect(event.bubbles).toBe(true);
+    expect(event.composed).toBe(true);
+    expect(event.detail).toEqual({
+      config: { entity: "light.a", tap_action: { action: "more-info" } },
+      action: "tap",
+    });
+  });
+
+  it("passes an explicit action through untouched, including confirmation", async () => {
+    const tap_action = {
+      action: "url",
+      url_path: "https://example.com",
+      confirmation: { text: "Go?" },
+    };
+    const { element } = await mount(
+      { items: [{ type: "entity", entity: "light.a", tap_action }] },
+      [stateObject("light.a", "on")],
+    );
+    const listener = vi.fn();
+    element.addEventListener("hass-action", listener);
+    buttons(element)[0]!.click();
+    expect(
+      (listener.mock.calls[0]![0] as CustomEvent).detail.config.tap_action,
+    ).toEqual(tap_action);
+  });
+
+  it("targets tap_action.entity and becomes interactive when it appears", async () => {
+    const tap_action = { action: "more-info", entity: "sensor.x" };
+    const { element, hass } = await mount(
+      { items: [{ type: "entity", entity: "light.a", tap_action }] },
+      [stateObject("light.a", "on")],
+    );
+    expect(buttons(element)).toHaveLength(0);
+    element.hass = makeHass([
+      stateObject("light.a", "on"),
+      stateObject("sensor.x", "1"),
+    ]);
+    await element.updateComplete;
+    expect(buttons(element)).toHaveLength(1);
+    const listener = vi.fn();
+    element.addEventListener("hass-action", listener);
+    buttons(element)[0]!.click();
+    expect((listener.mock.calls[0]![0] as CustomEvent).detail.config).toEqual({
+      entity: "light.a",
+      tap_action,
+    });
+    element.hass = hass;
+    await element.updateComplete;
+    expect(buttons(element)).toHaveLength(0);
+  });
+
+  it("does not redraw when an update leaves the action unchanged", async () => {
+    const { element, hass } = await mount(
+      { items: [{ type: "entity", entity: "light.a" }] },
+      [stateObject("light.a", "on")],
+    );
+    const button = buttons(element)[0];
+    element.hass = { ...hass };
+    await element.updateComplete;
+    expect(buttons(element)[0]).toBe(button);
+  });
+
+  it("stops clicks on buttons, passive items, and blank space at the feature", async () => {
+    const parent = document.createElement("div");
+    const listener = vi.fn();
+    parent.addEventListener("click", listener);
+    document.body.append(parent);
+    const element = document.createElement("area-hub-status") as AreaHubStatus;
+    parent.append(element);
+    element.setConfig({
+      type,
+      items: [
+        { type: "entity", entity: "light.a" },
+        { type: "entity", entity: "light.a", tap_action: { action: "none" } },
+      ],
+    });
+    element.hass = makeHass([stateObject("light.a", "on")]);
+    await element.updateComplete;
+    buttons(element)[0]!.click();
+    for (const target of [...items(element), row(element)]) target.click();
+    expect(listener).not.toHaveBeenCalled();
   });
 });

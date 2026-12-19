@@ -342,3 +342,34 @@ describe("state_content normalization", () => {
     expect(raw).toEqual(snapshot);
   });
 });
+
+describe("tap_action parsing", () => {
+  const entity = (extra: Record<string, unknown>) =>
+    parseStatusConfig({
+      type: "custom:area-hub-status",
+      items: [{ type: "entity", entity: "light.a", ...extra }],
+    }).items[0];
+
+  it("defaults when omitted or null and keeps an explicit action as written", () => {
+    expect(entity({})).toMatchObject({ tap: { kind: "default" } });
+    expect(entity({ tap_action: null })).toMatchObject({
+      tap: { kind: "default" },
+    });
+    const tap_action = { action: "none" };
+    expect(entity({ tap_action })).toMatchObject({
+      tap: { kind: "explicit", action: tap_action },
+      problems: [],
+    });
+  });
+
+  it("adds a field warning for an invalid action without rejecting the item", () => {
+    const item = entity({ tap_action: { action: "toggle" } });
+    expect(item).toMatchObject({ kind: "entity", tap: { kind: "passive" } });
+    expect(item?.problems).toEqual([
+      expect.objectContaining({
+        level: "warning",
+        path: "items[0].tap_action",
+      }),
+    ]);
+  });
+});

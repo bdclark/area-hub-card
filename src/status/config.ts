@@ -9,6 +9,7 @@ import {
   normalizeStateContent,
 } from "./entity-fields";
 import type { Problem } from "./problems";
+import { type TapConfig, parseTapAction } from "./tap-action";
 
 export const statusFeatureType = "custom:area-hub-status";
 
@@ -27,6 +28,7 @@ export interface EntityItemConfig {
   activeStates: readonly string[] | undefined;
   /** True when `state_content: state` makes the item a chip. */
   chip: boolean;
+  tap: TapConfig;
   problems: Problem[];
 }
 
@@ -78,6 +80,7 @@ function parseEntityItem(
     raw.state_content,
     `${base}.state_content`,
   );
+  const tap = parseTapAction(raw.tap_action, `${base}.tap_action`);
   return {
     kind: "entity",
     index,
@@ -87,9 +90,13 @@ function parseEntityItem(
     color: color.value,
     activeStates: active.value,
     chip: content.value === "state",
-    problems: [icon, name, color, active, content].flatMap((f) =>
-      f.problem ? [f.problem] : [],
-    ),
+    tap: tap.tap,
+    problems: [
+      ...[icon, name, color, active, content].flatMap((f) =>
+        f.problem ? [f.problem] : [],
+      ),
+      ...tap.problems,
+    ],
   };
 }
 

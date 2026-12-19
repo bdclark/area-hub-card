@@ -406,3 +406,69 @@ describe("chips", () => {
     expect(sameRow(at("1"), indicator)).toBe(false);
   });
 });
+
+describe("tap actions in the resolved row", () => {
+  const hass = makeHass([stateObject("light.a", "on")]);
+
+  it("is interactive by default and passive for none", () => {
+    const [plain, none] = row(
+      [
+        { type: "entity", entity: "light.a" },
+        { type: "entity", entity: "light.a", tap_action: { action: "none" } },
+      ],
+      hass,
+    ).items;
+    expect(plain?.tap?.entity).toBe("light.a");
+    expect(none?.tap).toBeUndefined();
+  });
+
+  it("adds a runtime warning for a missing More-info target, and clears it", () => {
+    const items = [
+      {
+        type: "entity",
+        entity: "light.a",
+        tap_action: { action: "more-info", entity: "sensor.x" },
+      },
+    ];
+    const missing = row(items, hass);
+    expect(missing.items[0]?.tap).toBeUndefined();
+    expect(missing.problems).toEqual([
+      {
+        level: "warning",
+        path: "items[0].tap_action.entity",
+        message: "Target not found; the item is passive",
+      },
+    ]);
+    const found = row(
+      items,
+      makeHass([stateObject("light.a", "on"), stateObject("sensor.x", "1")]),
+    );
+    expect(found.items[0]?.tap).toBeDefined();
+    expect(found.problems).toEqual([]);
+  });
+
+  it("keeps a not-found entity item passive by default but navigable when configured", () => {
+    const [plain, nav] = row(
+      [
+        { type: "entity", entity: "light.gone" },
+        {
+          type: "entity",
+          entity: "light.gone",
+          tap_action: { action: "navigate", navigation_path: "/x" },
+        },
+      ],
+      hass,
+    ).items;
+    expect(plain?.tap).toBeUndefined();
+    expect(nav?.tap).toBeDefined();
+  });
+
+  it("treats a change of interactivity as a change", () => {
+    const items = [{ type: "entity", entity: "light.a" }];
+    const a = row(items, hass);
+    expect(sameRow(a, row(items, { ...hass }))).toBe(true);
+    expect(
+      sameRow(a, row([{ ...items[0], tap_action: { action: "none" } }], hass)),
+    ).toBe(false);
+  });
+});

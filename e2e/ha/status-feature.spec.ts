@@ -164,7 +164,9 @@ test("renders entity chips with formatted state, the width cap, and a dash when 
         .evaluate((el) => el.scrollWidth > el.clientWidth),
     ).toBe(true);
     await expect(long).toHaveAttribute("title", new RegExp(longText));
-    await expect(long.locator(".sr-only")).toContainText(longText);
+    await expect(long.locator("button")).toHaveAccessibleName(
+      new RegExp(longText),
+    );
     // The icon keeps its full size under the cap.
     expect((await long.locator("ha-state-icon").boundingBox())?.width).toBe(18);
 
@@ -286,4 +288,104 @@ test("is offered by the card-features picker and registered after the bundle loa
   await expect(sub).toContainText("Visual editor not supported");
   await expect(sub).toContainText("custom:area-hub-status");
   expect(errors).toEqual([]);
+});
+
+// Home Assistant keeps the dialog element after it closes, so ask whether its
+// dialog is showing rather than whether the element exists.
+const moreInfo = (page: Page) =>
+  page.locator("ha-more-info-dialog").getByRole("dialog");
+
+async function closeMoreInfo(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(moreInfo(page)).toBeHidden();
+}
+
+test("opens More-info by pointer, Enter, and Space without triggering the card's own action", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const feature = await showStatus(page, {
+    items: [
+      entityItem("light.harness_light", { name: "Kitchen light" }),
+      entityItem("sensor.harness_humidity", {
+        tap_action: { action: "more-info", entity: "switch.harness_switch" },
+      }),
+    ],
+  });
+  const url = page.url();
+  const buttons = feature.locator(".item button");
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.nth(0)).toHaveAccessibleName(/^Kitchen light, /);
+
+  await buttons.nth(0).click();
+  await expect(moreInfo(page)).toBeVisible();
+  await expect(page.locator("ha-more-info-dialog")).toContainText(
+    /Harness Light/i,
+  );
+  await closeMoreInfo(page);
+
+  await buttons.nth(0).focus();
+  await page.keyboard.press("Enter");
+  await expect(moreInfo(page)).toBeVisible();
+  await closeMoreInfo(page);
+
+  await buttons.nth(0).focus();
+  await page.keyboard.press("Space");
+  await expect(moreInfo(page)).toBeVisible();
+  await closeMoreInfo(page);
+
+  // tap_action.entity opens that entity instead.
+  await buttons.nth(1).click();
+  await expect(moreInfo(page)).toBeVisible();
+  await expect(page.locator("ha-more-info-dialog")).toContainText(
+    /Harness Switch/i,
+  );
+  await closeMoreInfo(page);
+
+  // The card's own navigate action never ran.
+  expect(page.url()).toBe(url);
+  expect(errors).toEqual([]);
+});
+
+test("navigate opens its path, and passive items take no taps or focus", async ({
+  page,
+}) => {
+  const session = readSession();
+  const feature = await showStatus(page, {
+    items: [
+      entityItem("light.harness_light", {
+        tap_action: {
+          action: "navigate",
+          navigation_path: `/${session.lab}/feature-layout`,
+        },
+      }),
+      entityItem("switch.harness_switch", { tap_action: { action: "none" } }),
+      entityItem("sensor.harness_humidity", {
+        tap_action: { action: "toggle" },
+      }),
+      entityItem("sensor.does_not_exist"),
+      entityItem("sensor.harness_power_a", {
+        tap_action: { action: "more-info", entity: "sensor.does_not_exist" },
+      }),
+    ],
+  });
+  const url = page.url();
+  // Only the navigate item is a button; the other four are passive.
+  await expect(feature.locator(".item button")).toHaveCount(1);
+  await expect(feature.locator(".item")).toHaveCount(5);
+  for (const index of [1, 2, 3, 4]) {
+    const item = feature.locator(".item").nth(index);
+    await item.click();
+    await expect(moreInfo(page)).toBeHidden();
+    expect(page.url()).toBe(url);
+  }
+  // Blank row space is isolated too.
+  const rowBox = (await rows(feature).boundingBox())!;
+  await rows(feature).click({ position: { x: rowBox.width - 6, y: 16 } });
+  await expect(moreInfo(page)).toBeHidden();
+  expect(page.url()).toBe(url);
+
+  await feature.locator(".item button").click();
+  await expect(page).toHaveURL(new RegExp(`/${session.lab}/feature-layout`));
 });
