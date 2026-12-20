@@ -3,11 +3,11 @@ import { isItemVisible } from "../common-fields";
 import type { EntityItemConfig } from "../config";
 import {
   type EntityState,
-  type StatusHass,
+  type Hass,
   entityStateOf,
   formatName,
   formatState,
-} from "../hass";
+} from "../../shared/hass";
 import { notFoundIcon, unavailableChipText } from "../identity";
 import type { Resolved } from "../item-view";
 import { warning } from "../problems";
@@ -15,7 +15,7 @@ import { resolveTap } from "../tap-action";
 
 function buildEntityView(
   item: EntityItemConfig,
-  hass: StatusHass,
+  hass: Hass,
   state: EntityState | undefined,
 ): Resolved["view"] {
   const activeStates = effectiveActiveStates(item.entityId, item.activeStates);
@@ -91,7 +91,7 @@ function buildEntityView(
  */
 export function resolveEntityItem(
   item: EntityItemConfig,
-  hass: StatusHass,
+  hass: Hass,
 ): Resolved {
   const state = entityStateOf(hass, item.entityId);
   const view = buildEntityView(item, hass, state);

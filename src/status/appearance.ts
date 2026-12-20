@@ -1,4 +1,4 @@
-import type { EntityState } from "./hass";
+import type { EntityState } from "../shared/hass";
 
 /**
  * The closed list of domains whose entities default to `active_states: ["on"]`.

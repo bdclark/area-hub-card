@@ -1,3 +1,4 @@
+import type { Hass } from "../shared/hass";
 import { isRecord } from "../shared/is-record";
 
 export interface AreaEntity {
@@ -9,13 +10,12 @@ export interface AreaEntity {
 }
 
 export function areaEntities(
-  hass: unknown,
+  hass: Hass | undefined,
   areaId: string,
   excludeEntities: readonly string[] = [],
 ): AreaEntity[] {
-  if (!isRecord(hass) || !isRecord(hass.entities) || !isRecord(hass.states))
-    return [];
-  const devices = isRecord(hass.devices) ? hass.devices : {};
+  if (!hass) return [];
+  const devices = hass.devices;
   const excluded = new Set(excludeEntities);
   const result: AreaEntity[] = [];
 
@@ -50,7 +50,7 @@ export function areaEntities(
 }
 
 export function sensorClassSuggestions(
-  hass: unknown,
+  hass: Hass | undefined,
   areaId: string,
   excludeEntities: readonly string[],
   numericClasses: readonly string[] | undefined,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { narrowHass } from "../../../src/status/hass";
+import { narrowHass } from "../../../src/shared/hass";
 import { activeStateOptions } from "../../../src/status/editor/state-options";
 import { makeHass, stateObject, type FixtureState } from "../hass-fixture";
 

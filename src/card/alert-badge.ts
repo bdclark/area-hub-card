@@ -1,10 +1,16 @@
 import { areaEntities, AreaEntity } from "./area-entities";
 import { AreaHubConfig } from "./config";
-import { isRecord } from "../shared/is-record";
+import {
+  type Hass,
+  areaNameOf,
+  entityStateOf,
+  formatterText,
+  nonblankText,
+} from "../shared/hass";
 
 export function selectAlert(
   config: AreaHubConfig,
-  hass: unknown,
+  hass: Hass | undefined,
   entities?: readonly AreaEntity[],
 ): AreaEntity | undefined {
   const classes = config.alert_classes ?? [];
@@ -28,7 +34,7 @@ export function selectAlert(
 }
 
 export function alertClassSuggestions(
-  hass: unknown,
+  hass: Hass | undefined,
   areaId: string,
   excludeEntities: readonly string[],
   selected: readonly string[],
@@ -43,26 +49,18 @@ export function alertClassSuggestions(
 
 export function alertDescription(
   config: AreaHubConfig,
-  hass: unknown,
+  hass: Hass | undefined,
   alert: AreaEntity,
 ): string {
-  const area =
-    isRecord(hass) && isRecord(hass.areas)
-      ? hass.areas[config.area]
-      : undefined;
-  const areaName =
-    isRecord(area) && typeof area.name === "string" ? area.name : config.area;
+  const state = hass && entityStateOf(hass, alert.entityId);
+  const areaName = (hass && areaNameOf(hass, config.area)) ?? config.area;
   const entityName =
-    isRecord(hass) && typeof hass.formatEntityName === "function"
-      ? String(hass.formatEntityName(alert.state))
-      : typeof alert.attributes.friendly_name === "string"
-        ? alert.attributes.friendly_name
-        : typeof alert.entry.name === "string"
-          ? alert.entry.name
-          : alert.entityId;
+    (state && formatterText(() => hass?.formatEntityName?.(state))) ??
+    nonblankText(alert.attributes.friendly_name) ??
+    nonblankText(alert.entry.name) ??
+    alert.entityId;
   const stateName =
-    isRecord(hass) && typeof hass.formatEntityState === "function"
-      ? String(hass.formatEntityState(alert.state))
-      : "Active";
+    (state && formatterText(() => hass?.formatEntityState?.(state))) ??
+    "Active";
   return `${areaName}, ${entityName}, ${stateName}`;
 }

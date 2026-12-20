@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { narrowHass } from "../../src/shared/hass";
 import { iconActive, iconReferenceWarnings } from "../../src/card/icon-state";
 import { watchLabels } from "../../src/card/label-registry";
 
@@ -34,24 +35,29 @@ const hass = {
 
 describe("icon state", () => {
   it("counts eligible area lights and directly labeled switches", () => {
-    expect(iconActive(kitchen, hass, new Set(["lighting_switch"]))).toBe(true);
+    expect(
+      iconActive(kitchen, narrowHass(hass), new Set(["lighting_switch"])),
+    ).toBe(true);
     expect(
       iconActive(
         { area: "kitchen", exclude_entities: ["light.excluded"] },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe(false);
     expect(
-      iconActive(kitchen, {
-        ...hass,
-        states: {
-          ...hass.states,
-          "switch.labeled": { state: "off" },
-          "light.kitchen": { state: "on" },
-        },
-      }),
+      iconActive(
+        kitchen,
+        narrowHass({
+          ...hass,
+          states: {
+            ...hass.states,
+            "switch.labeled": { state: "off" },
+            "light.kitchen": { state: "on" },
+          },
+        }),
+      ),
     ).toBe(true);
-    expect(iconActive(kitchen, hass, new Set())).toBe(false);
+    expect(iconActive(kitchen, narrowHass(hass), new Set())).toBe(false);
   });
 
   it("uses a selected state entity regardless of its area, domain, or exclusion", () => {
@@ -61,19 +67,22 @@ describe("icon state", () => {
       icon_state_entity: "sensor.remote",
       exclude_entities: ["sensor.remote"],
     };
-    expect(iconActive(config, hass)).toBe(true);
+    expect(iconActive(config, narrowHass(hass))).toBe(true);
     for (const state of ["off", "unknown", "unavailable", "1"]) {
       expect(
-        iconActive(config, {
-          ...hass,
-          states: { ...hass.states, "sensor.remote": { state } },
-        }),
+        iconActive(
+          config,
+          narrowHass({
+            ...hass,
+            states: { ...hass.states, "sensor.remote": { state } },
+          }),
+        ),
       ).toBe(false);
     }
-    expect(iconActive(config, { ...hass, states: {} })).toBe(false);
-    expect(iconActive({ ...config, icon_state_source: "none" }, hass)).toBe(
-      false,
-    );
+    expect(iconActive(config, narrowHass({ ...hass, states: {} }))).toBe(false);
+    expect(
+      iconActive({ ...config, icon_state_source: "none" }, narrowHass(hass)),
+    ).toBe(false);
   });
 
   it("warns only for the active source after registry data arrives", () => {
@@ -82,25 +91,29 @@ describe("icon state", () => {
       icon_state_source: "entity" as const,
       icon_state_entity: "sensor.missing",
     };
-    expect(iconReferenceWarnings(entityConfig, {})).toEqual([]);
-    expect(iconReferenceWarnings(entityConfig, hass)[0]).toContain(
+    expect(iconReferenceWarnings(entityConfig, narrowHass({}))).toEqual([]);
+    expect(iconReferenceWarnings(entityConfig, narrowHass(hass))[0]).toContain(
       "icon_state_entity",
     );
     expect(
       iconReferenceWarnings(
         { ...entityConfig, icon_state_source: "none" },
-        hass,
+        narrowHass(hass),
       ),
     ).toEqual([]);
     expect(
       iconReferenceWarnings(
         { ...kitchen, light_switch_label: "removed" },
-        hass,
+        narrowHass(hass),
         new Set(["lighting_switch"]),
       )[0],
     ).toContain("light_switch_label");
     expect(
-      iconReferenceWarnings(kitchen, hass, new Set(["lighting_switch"])),
+      iconReferenceWarnings(
+        kitchen,
+        narrowHass(hass),
+        new Set(["lighting_switch"]),
+      ),
     ).toEqual([]);
   });
 });

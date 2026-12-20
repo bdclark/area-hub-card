@@ -1,7 +1,7 @@
 import { isRecord } from "../../shared/is-record";
 import { hasTemplateSyntax } from "../../shared/template-syntax";
 import { resolveThemeColor } from "../../shared/theme-color";
-import type { NamePart } from "../hass";
+import type { NamePart } from "../../shared/hass";
 import { type Problem, warning } from "../problems";
 
 export type ItemName =

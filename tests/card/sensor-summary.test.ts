@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi } from "vitest";
+import { narrowHass } from "../../src/shared/hass";
 import {
   areaEntities,
   sensorClassSuggestions,
@@ -99,18 +100,20 @@ describe("sensor summary", () => {
       sensor("b", "22"),
       sensor("humidity", "40", "humidity", "%"),
     ]);
-    expect(sensorSummary({ area: "kitchen" }, hass)).toBe("21 °C · 40%");
+    expect(sensorSummary({ area: "kitchen" }, narrowHass(hass))).toBe(
+      "21 °C · 40%",
+    );
     expect(
       sensorSummary(
         {
           area: "kitchen",
           sensor_classes: ["humidity", "temperature", "temperature"],
         },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("40% · 21 °C · 21 °C");
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: [] }, hass),
+      sensorSummary({ area: "kitchen", sensor_classes: [] }, narrowHass(hass)),
     ).toBeUndefined();
     hass.states["sensor.a"] = {
       state: "0",
@@ -118,7 +121,10 @@ describe("sensor summary", () => {
     };
     delete hass.states["sensor.b"];
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["temperature"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["temperature"] },
+        narrowHass(hass),
+      ),
     ).toBe("0 °C");
   });
 
@@ -134,7 +140,7 @@ describe("sensor summary", () => {
     expect(
       sensorSummary(
         { area: "kitchen", sensor_classes: ["power", "temperature"] },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("3.6 W · 19 °C");
   });
@@ -153,7 +159,7 @@ describe("sensor summary", () => {
     expect(
       sensorSummary(
         { area: "kitchen", sensor_classes: ["temperature", "humidity"] },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("21 °C · 40%");
     hass.states["sensor.temp"] = {
@@ -161,14 +167,20 @@ describe("sensor summary", () => {
       attributes: { device_class: "temperature", unit_of_measurement: "°C" },
     };
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["temperature"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["temperature"] },
+        narrowHass(hass),
+      ),
     ).toBe("19 °C");
     hass.states["climate.kitchen"] = {
       state: "unavailable",
       attributes: { current_temperature: 19 },
     };
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["temperature"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["temperature"] },
+        narrowHass(hass),
+      ),
     ).toBeUndefined();
   });
 
@@ -190,7 +202,7 @@ describe("sensor summary", () => {
           area: "kitchen",
           sensor_classes: ["humidity", "illuminance", "pressure"],
         },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("40% · 7 · 1,010 hPa");
   });
@@ -206,14 +218,31 @@ describe("sensor summary", () => {
     expect(
       sensorSummary(
         { area: "kitchen", sensor_classes: ["temperature", "power"] },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("21 °C · 2 kW");
     delete hass.states["sensor.b"];
     hass.config.unit_system.temperature = "°F";
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["temperature"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["temperature"] },
+        narrowHass(hass),
+      ),
     ).toBe("68 °F");
+  });
+
+  it("omits a designated entity whose state formatter fails", () => {
+    const hass = makeHass([sensor("remote", "19")]);
+    hass.areas.kitchen!.temperature_entity_id = "sensor.remote";
+    hass.formatEntityState.mockImplementation(() => {
+      throw new Error("frontend error");
+    });
+    expect(
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["temperature"] },
+        narrowHass(hass),
+      ),
+    ).toBeUndefined();
   });
 
   it("uses a designated entity without filtering or aggregation fallback", () => {
@@ -229,7 +258,7 @@ describe("sensor summary", () => {
           sensor_classes: ["temperature"],
           exclude_entities: ["sensor.remote"],
         },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("formatted 19");
     expect(hass.formatEntityState).toHaveBeenCalledWith(
@@ -237,7 +266,10 @@ describe("sensor summary", () => {
     );
     hass.states["sensor.remote"] = { state: "unavailable", attributes: {} };
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["temperature"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["temperature"] },
+        narrowHass(hass),
+      ),
     ).toBeUndefined();
   });
 
@@ -262,7 +294,9 @@ describe("sensor summary", () => {
       sensor("outside", "99", "temperature", "°C", { area: "bedroom" }),
       sensor("light", "7", "illuminance", "lx"),
     ]);
-    const selected = areaEntities(hass, "kitchen", ["sensor.direct"]);
+    const selected = areaEntities(narrowHass(hass), "kitchen", [
+      "sensor.direct",
+    ]);
     expect(selected.map((entry) => entry.entityId).sort()).toEqual([
       "sensor.inherited",
       "sensor.light",
@@ -274,12 +308,12 @@ describe("sensor summary", () => {
           sensor_classes: ["temperature"],
           exclude_entities: ["sensor.direct"],
         },
-        hass,
+        narrowHass(hass),
       ),
     ).toBe("30 °C");
     expect(
       sensorClassSuggestions(
-        hass,
+        narrowHass(hass),
         "kitchen",
         [],
         ["temperature", "humidity", "illuminance"],
@@ -288,7 +322,7 @@ describe("sensor summary", () => {
     ).toEqual(["temperature", "humidity", "custom_class", "illuminance"]);
     expect(
       sensorClassSuggestions(
-        hass,
+        narrowHass(hass),
         "kitchen",
         ["sensor.light"],
         ["illuminance"],
@@ -300,11 +334,17 @@ describe("sensor summary", () => {
   it("uses the Home Assistant number preference and omits non-finite aggregates", () => {
     const hass = makeHass([sensor("a", "1234.5", "power", "W")]);
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["power"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["power"] },
+        narrowHass(hass),
+      ),
     ).toBe("1,234.5 W");
     hass.locale.number_format = "decimal_comma";
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["power"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["power"] },
+        narrowHass(hass),
+      ),
     ).toBe("1.234,5 W");
     hass.states["sensor.a"] = {
       state: "1e308",
@@ -313,7 +353,10 @@ describe("sensor summary", () => {
     hass.entities["sensor.b"] = hass.entities["sensor.a"];
     hass.states["sensor.b"] = hass.states["sensor.a"];
     expect(
-      sensorSummary({ area: "kitchen", sensor_classes: ["power"] }, hass),
+      sensorSummary(
+        { area: "kitchen", sensor_classes: ["power"] },
+        narrowHass(hass),
+      ),
     ).toBeUndefined();
   });
 

@@ -1,9 +1,9 @@
 import {
   type EntityState,
-  type StatusHass,
+  type Hass,
   entityStateOf,
   formatName,
-} from "./hass";
+} from "../shared/hass";
 
 /** Not-found icon for an entity item, and for a template item's missing entity. */
 export const notFoundIcon = "mdi:link-variant-off";
@@ -36,7 +36,7 @@ export type TemplateIdentity =
  * mislead by saying so before states load check `hass` themselves.
  */
 export function templateIdentity(
-  hass: StatusHass | undefined,
+  hass: Hass | undefined,
   entityId: string | undefined,
 ): TemplateIdentity {
   if (!entityId)

@@ -6,6 +6,7 @@ import { version } from "../../package.json";
 import { resolveAreaIdentity } from "./area-identity";
 import { alertDescription, selectAlert } from "./alert-badge";
 import { AreaHubConfig, parseConfig, positionOf, visualRows } from "./config";
+import { narrowHass } from "../shared/hass";
 import { isRecord } from "../shared/is-record";
 import { FeatureDiagnostics } from "./features/feature-diagnostics";
 import {
@@ -443,7 +444,10 @@ export class AreaHubCard extends LitElement {
     if (!this.config) return;
     const action = icon ? this.config.icon_tap_action : this.config.tap_action;
     if (!action || action.action === "none") return;
-    if (resolveAreaIdentity(this.config, this.hass).status !== "ready") return;
+    if (
+      resolveAreaIdentity(this.config, narrowHass(this.hass)).status !== "ready"
+    )
+      return;
     // Home Assistant's hass-action handler reads tap_action from the event config.
     const config = icon ? { ...this.config, tap_action: action } : this.config;
     this.dispatchEvent(
@@ -464,7 +468,8 @@ export class AreaHubCard extends LitElement {
   protected override render() {
     const config = this.config;
     if (!config) return nothing;
-    const identity = resolveAreaIdentity(config, this.hass);
+    const hass = narrowHass(this.hass);
+    const identity = resolveAreaIdentity(config, hass);
     if (identity.status === "pending") {
       return html`<ha-card
         ><div class="status" role="status">Loading area…</div></ha-card
@@ -484,7 +489,7 @@ export class AreaHubCard extends LitElement {
     const iconActionable =
       !!config.icon_tap_action && config.icon_tap_action.action !== "none";
     const eligible = areaEntities(
-      this.hass,
+      hass,
       config.area,
       config.exclude_entities ?? [],
     );
@@ -503,15 +508,15 @@ export class AreaHubCard extends LitElement {
             )
             .map(({ entityId, entry, state }) => [entityId, entry, state]),
           [...this.appliedStyleVars],
-          isRecord(this.hass) ? this.hass.locale : undefined,
+          hass?.locale,
           this.featureLayoutVersion,
         ])
       : "";
-    const secondary = sensorSummary(config, this.hass, eligible);
-    const active = iconActive(config, this.hass, this.labelIds, eligible);
-    const alert = selectAlert(config, this.hass, eligible);
+    const secondary = sensorSummary(config, hass, eligible);
+    const active = iconActive(config, hass, this.labelIds, eligible);
+    const alert = selectAlert(config, hass, eligible);
     const description = alert
-      ? alertDescription(config, this.hass, alert)
+      ? alertDescription(config, hass, alert)
       : undefined;
     const color = config.icon_color ?? "primary";
     const activeColor = color.startsWith("#")

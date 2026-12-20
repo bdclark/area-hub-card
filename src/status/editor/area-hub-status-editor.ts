@@ -43,7 +43,7 @@ import {
 } from "./template-editor-model";
 import { type Problem, formatProblem } from "../problems";
 import { editorStyles } from "./editor-styles";
-import { narrowHass } from "../hass";
+import { narrowHass } from "../../shared/hass";
 import { editorTag } from "../registration";
 import { activeStateOptions } from "./state-options";
 import { statusActions } from "../tap-action";

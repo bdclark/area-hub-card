@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { narrowHass } from "../../src/shared/hass";
 import {
   alertClassSuggestions,
   alertDescription,
@@ -66,25 +67,27 @@ afterEach(() => document.body.replaceChildren());
 describe("alert badge selection", () => {
   it("uses class order and the lowest active entity ID regardless of registry order", () => {
     const hass = makeHass();
-    expect(selectAlert(config, hass)?.entityId).toBe(
+    expect(selectAlert(config, narrowHass(hass))?.entityId).toBe(
       "binary_sensor.kitchen_a_door",
     );
     hass.states["binary_sensor.kitchen_a_door"]!.state = "off";
-    expect(selectAlert(config, hass)?.entityId).toBe(
+    expect(selectAlert(config, narrowHass(hass))?.entityId).toBe(
       "binary_sensor.kitchen_z_door",
     );
     hass.states["binary_sensor.kitchen_z_door"]!.state = "unavailable";
-    expect(selectAlert(config, hass)?.entityId).toBe(
+    expect(selectAlert(config, narrowHass(hass))?.entityId).toBe(
       "binary_sensor.kitchen_motion",
     );
     hass.states["binary_sensor.kitchen_motion"]!.state = "unknown";
-    expect(selectAlert(config, hass)).toBeUndefined();
+    expect(selectAlert(config, narrowHass(hass))).toBeUndefined();
     expect(
-      selectAlert({ ...config, alert_classes: [] }, makeHass()),
+      selectAlert({ ...config, alert_classes: [] }, narrowHass(makeHass())),
     ).toBeUndefined();
     expect(
-      selectAlert({ ...config, alert_classes: ["motion", "door"] }, makeHass())
-        ?.entityId,
+      selectAlert(
+        { ...config, alert_classes: ["motion", "door"] },
+        narrowHass(makeHass()),
+      )?.entityId,
     ).toBe("binary_sensor.kitchen_motion");
   });
 
@@ -93,18 +96,17 @@ describe("alert badge selection", () => {
     hass.entities["binary_sensor.kitchen_a_door"]!.hidden_by = "user";
     hass.entities["binary_sensor.kitchen_z_door"]!.entity_category =
       "diagnostic";
-    expect(selectAlert(config, hass)?.entityId).toBe(
+    expect(selectAlert(config, narrowHass(hass))?.entityId).toBe(
       "binary_sensor.kitchen_motion",
     );
-    expect(alertClassSuggestions(hass, "kitchen", [], ["custom"])).toEqual([
-      "custom",
-      "motion",
-    ]);
+    expect(
+      alertClassSuggestions(narrowHass(hass), "kitchen", [], ["custom"]),
+    ).toEqual(["custom", "motion"]);
     hass.entities["binary_sensor.kitchen_motion"]!.area_id = "living_room";
-    expect(selectAlert(config, hass)).toBeUndefined();
+    expect(selectAlert(config, narrowHass(hass))).toBeUndefined();
     hass.entities["binary_sensor.kitchen_motion"]!.area_id = undefined;
     delete hass.states["binary_sensor.kitchen_motion"];
-    expect(selectAlert(config, hass)).toBeUndefined();
+    expect(selectAlert(config, narrowHass(hass))).toBeUndefined();
     hass.states["binary_sensor.kitchen_motion"] = {
       entity_id: "binary_sensor.kitchen_motion",
       state: "on",
@@ -113,21 +115,62 @@ describe("alert badge selection", () => {
     expect(
       selectAlert(
         { ...config, exclude_entities: ["binary_sensor.kitchen_motion"] },
-        hass,
+        narrowHass(hass),
       ),
     ).toBeUndefined();
     delete hass.entities["binary_sensor.kitchen_motion"];
-    expect(selectAlert(config, hass)).toBeUndefined();
+    expect(selectAlert(config, narrowHass(hass))).toBeUndefined();
   });
 
   it("uses Home Assistant's display name and localized state with the area name", () => {
     const hass = makeHass();
-    const alert = selectAlert(config, hass)!;
-    expect(alertDescription({ ...config, name: "Lounge" }, hass, alert)).toBe(
-      "Kitchen, Front Door, Open",
-    );
+    const alert = selectAlert(config, narrowHass(hass))!;
+    expect(
+      alertDescription({ ...config, name: "Lounge" }, narrowHass(hass), alert),
+    ).toBe("Kitchen, Front Door, Open");
     expect(hass.formatEntityName).toHaveBeenCalledWith(alert.state);
     expect(hass.formatEntityState).toHaveBeenCalledWith(alert.state);
+  });
+
+  it("falls back to the friendly name and a generic state when formatters fail", () => {
+    const hass = makeHass();
+    const alert = selectAlert(config, narrowHass(hass))!;
+    hass.formatEntityName.mockImplementation(() => {
+      throw new Error("frontend error");
+    });
+    hass.formatEntityState.mockReturnValue(" ");
+    expect(alertDescription(config, narrowHass(hass), alert)).toBe(
+      "Kitchen, Front Door, Active",
+    );
+  });
+
+  it("falls back to the registry name, then the entity ID, without a usable friendly name", () => {
+    const hass = makeHass();
+    const alert = selectAlert(config, narrowHass(hass))!;
+    hass.formatEntityName.mockReturnValue(undefined);
+    expect(
+      alertDescription(config, narrowHass(hass), {
+        ...alert,
+        attributes: {},
+        entry: { name: "Front door contact" },
+      }),
+    ).toBe("Kitchen, Front door contact, Open");
+    expect(
+      alertDescription(config, narrowHass(hass), {
+        ...alert,
+        attributes: { friendly_name: " " },
+        entry: {},
+      }),
+    ).toBe("Kitchen, binary_sensor.kitchen_a_door, Open");
+  });
+
+  it("uses the area ID when the area has no usable name", () => {
+    const hass = makeHass();
+    const alert = selectAlert(config, narrowHass(hass))!;
+    hass.areas.kitchen.name = "";
+    expect(alertDescription(config, narrowHass(hass), alert)).toBe(
+      "kitchen, Front Door, Open",
+    );
   });
 });
 

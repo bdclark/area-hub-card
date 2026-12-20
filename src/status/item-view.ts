@@ -4,10 +4,10 @@ import type { Alignment, ItemConfig, StatusConfig } from "./config";
 import { resolveEntityItem } from "./entity/entity-item-view";
 import {
   type EntityState,
-  type StatusHass,
+  type Hass,
   areaNameOf,
   narrowHass,
-} from "./hass";
+} from "../shared/hass";
 import { diagnostic, type Problem } from "./problems";
 import { resolveFeatureStyles, resolveItemStyles } from "./style-overrides";
 import { type TapDispatch, sameDispatch } from "./tap-action";
@@ -99,7 +99,7 @@ export interface ItemEntry {
  */
 export function resolveItemEntry(
   item: ItemConfig,
-  hass: StatusHass | undefined,
+  hass: Hass | undefined,
   rawHass: unknown,
   engineReady: boolean,
 ): ItemEntry {

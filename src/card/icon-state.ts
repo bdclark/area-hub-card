@@ -1,17 +1,18 @@
 import { areaEntities, AreaEntity } from "./area-entities";
 import { AreaHubConfig } from "./config";
+import type { Hass } from "../shared/hass";
 import { isRecord } from "../shared/is-record";
 
 export function iconActive(
   config: AreaHubConfig,
-  hass: unknown,
+  hass: Hass | undefined,
   labelIds?: ReadonlySet<string>,
   eligible?: readonly AreaEntity[],
 ): boolean {
   const source = config.icon_state_source ?? "area_lighting";
   if (source === "none") return false;
   if (source === "entity") {
-    if (!isRecord(hass) || !isRecord(hass.states)) return false;
+    if (!hass) return false;
     const state = hass.states[config.icon_state_entity ?? ""];
     return isRecord(state) && state.state === "on";
   }
@@ -33,12 +34,11 @@ export function iconActive(
 
 export function iconReferenceWarnings(
   config: AreaHubConfig,
-  hass: unknown,
+  hass: Hass | undefined,
   labelIds?: ReadonlySet<string>,
 ): string[] {
-  if (!isRecord(hass)) return [];
+  if (!hass) return [];
   if (config.icon_state_source === "entity") {
-    if (!isRecord(hass.states)) return [];
     return config.icon_state_entity &&
       !isRecord(hass.states[config.icon_state_entity])
       ? [

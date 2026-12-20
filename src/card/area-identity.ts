@@ -1,4 +1,5 @@
 import { AreaHubConfig } from "./config";
+import type { Hass } from "../shared/hass";
 import { isRecord } from "../shared/is-record";
 
 export type AreaIdentity =
@@ -8,9 +9,9 @@ export type AreaIdentity =
 
 export function resolveAreaIdentity(
   config: AreaHubConfig,
-  hass: unknown,
+  hass: Hass | undefined,
 ): AreaIdentity {
-  if (!isRecord(hass) || !isRecord(hass.areas)) {
+  if (!hass?.areas) {
     return { status: "pending" };
   }
 

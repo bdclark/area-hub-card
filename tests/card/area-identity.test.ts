@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { narrowHass } from "../../src/shared/hass";
 import { resolveAreaIdentity } from "../../src/card/area-identity";
 import { AreaHubCard } from "../../src/card/area-hub-card";
 
@@ -19,11 +20,19 @@ describe("area identity", () => {
     expect(resolveAreaIdentity(config, undefined)).toEqual({
       status: "pending",
     });
-    expect(resolveAreaIdentity(config, { areas: {} })).toEqual({
+    expect(resolveAreaIdentity(config, narrowHass({ states: {} }))).toEqual({
+      status: "pending",
+    });
+    expect(
+      resolveAreaIdentity(config, narrowHass({ states: {}, areas: {} })),
+    ).toEqual({
       status: "missing",
     });
     expect(
-      resolveAreaIdentity(config, { areas: { bedroom: { name: "Bedroom" } } }),
+      resolveAreaIdentity(
+        config,
+        narrowHass({ states: {}, areas: { bedroom: { name: "Bedroom" } } }),
+      ),
     ).toEqual({
       status: "missing",
     });
@@ -31,9 +40,10 @@ describe("area identity", () => {
 
   it("uses overrides and preserves nonblank strings exactly", () => {
     const hass = {
+      states: {},
       areas: { kitchen: { name: "Kitchen", icon: "mdi:fridge" } },
     };
-    expect(resolveAreaIdentity({ area: "kitchen" }, hass)).toEqual({
+    expect(resolveAreaIdentity({ area: "kitchen" }, narrowHass(hass))).toEqual({
       status: "ready",
       name: "Kitchen",
       icon: "mdi:fridge",
@@ -41,7 +51,7 @@ describe("area identity", () => {
     expect(
       resolveAreaIdentity(
         { area: "kitchen", name: " Kitchen Lab ", icon: " mdi:sofa " },
-        hass,
+        narrowHass(hass),
       ),
     ).toEqual({
       status: "ready",
@@ -49,7 +59,10 @@ describe("area identity", () => {
       icon: " mdi:sofa ",
     });
     expect(
-      resolveAreaIdentity({ area: "kitchen", name: " ", icon: "" }, hass),
+      resolveAreaIdentity(
+        { area: "kitchen", name: " ", icon: "" },
+        narrowHass(hass),
+      ),
     ).toEqual({
       status: "ready",
       name: "Kitchen",
@@ -58,7 +71,7 @@ describe("area identity", () => {
     expect(
       resolveAreaIdentity(
         { area: "kitchen" },
-        { areas: { kitchen: { name: "Kitchen" } } },
+        narrowHass({ states: {}, areas: { kitchen: { name: "Kitchen" } } }),
       ),
     ).toEqual({
       status: "ready",
@@ -79,7 +92,10 @@ describe("area identity", () => {
     expect(card.shadowRoot?.textContent).toContain("Loading area");
     expect(card.shadowRoot?.querySelector("hui-card-features")).toBeNull();
 
-    card.hass = { areas: { kitchen: { name: "Kitchen", icon: "mdi:fridge" } } };
+    card.hass = {
+      states: {},
+      areas: { kitchen: { name: "Kitchen", icon: "mdi:fridge" } },
+    };
     await card.updateComplete;
     expect(card.shadowRoot?.querySelector(".primary")?.textContent).toBe(
       "Kitchen",
@@ -94,6 +110,7 @@ describe("area identity", () => {
     expect(card.shadowRoot?.querySelector("hui-card-features")).not.toBeNull();
 
     card.hass = {
+      states: {},
       areas: { kitchen: { name: "Kitchen", icon: "mdi:stove" } },
     };
     await card.updateComplete;
@@ -105,13 +122,13 @@ describe("area identity", () => {
       ).icon,
     ).toBe("mdi:stove");
 
-    card.hass = { areas: { bedroom: { name: "Bedroom" } } };
+    card.hass = { states: {}, areas: { bedroom: { name: "Bedroom" } } };
     await card.updateComplete;
     expect(card.shadowRoot?.textContent).toContain('Area "kitchen" not found');
     expect(card.shadowRoot?.querySelector(".main")).toBeNull();
     expect(card.shadowRoot?.querySelector("hui-card-features")).toBeNull();
 
-    card.hass = { areas: { kitchen: { name: "Kitchen Renamed" } } };
+    card.hass = { states: {}, areas: { kitchen: { name: "Kitchen Renamed" } } };
     await card.updateComplete;
     expect(card.shadowRoot?.querySelector(".primary")?.textContent).toBe(
       "Kitchen Renamed",

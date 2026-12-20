@@ -1,6 +1,11 @@
 import { areaEntities, AreaEntity } from "./area-entities";
 import { AreaHubConfig } from "./config";
-import { isRecord } from "../shared/is-record";
+import {
+  type Hass,
+  areaOf,
+  entityStateOf,
+  formatterText,
+} from "../shared/hass";
 import { formatSensorValue } from "./sensor-format";
 
 const NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -161,19 +166,15 @@ function aggregate(
 
 export function sensorSummary(
   config: AreaHubConfig,
-  hass: unknown,
+  hass: Hass | undefined,
   eligible?: readonly AreaEntity[],
 ): string | undefined {
-  if (!isRecord(hass)) return undefined;
-  const area = isRecord(hass.areas) ? hass.areas[config.area] : undefined;
-  if (!isRecord(area)) return undefined;
-  const states = isRecord(hass.states) ? hass.states : {};
+  if (!hass) return undefined;
+  const area = areaOf(hass, config.area);
+  if (!area) return undefined;
   const entities =
     eligible ?? areaEntities(hass, config.area, config.exclude_entities ?? []);
-  const unitSystem =
-    isRecord(hass.config) && isRecord(hass.config.unit_system)
-      ? hass.config.unit_system
-      : {};
+  const unitSystem = hass.unitSystem;
   const classes = config.sensor_classes ?? ["temperature", "humidity"];
   const results = classes
     .map((sensorClass) => {
@@ -184,15 +185,10 @@ export function sensorSummary(
             ? area.humidity_entity_id
             : undefined;
       if (typeof designatedId === "string" && designatedId) {
-        const designated = states[designatedId];
-        if (
-          !isRecord(designated) ||
-          parseReading(designated.state) === undefined
-        )
+        const designated = entityStateOf(hass, designatedId);
+        if (!designated || parseReading(designated.state) === undefined)
           return undefined;
-        return typeof hass.formatEntityState === "function"
-          ? String(hass.formatEntityState(designated))
-          : undefined;
+        return formatterText(() => hass.formatEntityState?.(designated));
       }
 
       const sensors = sensorReadings(entities, sensorClass);

@@ -1,5 +1,5 @@
 import { isValidEntityId } from "../shared/entity-id";
-import { type EntityState } from "./hass";
+import { type EntityState } from "../shared/hass";
 
 /**
  * A visibility condition after validation. Only usable conditions exist as

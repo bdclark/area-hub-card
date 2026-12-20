@@ -24,7 +24,10 @@ afterEach(() => {
 
 function makeCard(config: Record<string, unknown>): AreaHubCard {
   const card = new AreaHubCard();
-  card.hass = { areas: { kitchen: { name: "Kitchen", icon: null } } };
+  card.hass = {
+    states: {},
+    areas: { kitchen: { name: "Kitchen", icon: null } },
+  };
   document.body.append(card);
   card.setConfig(config);
   return card;

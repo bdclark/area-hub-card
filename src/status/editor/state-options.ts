@@ -3,8 +3,8 @@ import {
   entityStateOf,
   formatState,
   type EntityState,
-  type StatusHass,
-} from "../hass";
+  type Hass,
+} from "../../shared/hass";
 
 /** One suggestion in the Active states list: the raw state and its label. */
 export interface StateOption {
@@ -75,7 +75,7 @@ function listAttribute(state: EntityState, name: string): string[] {
  * reads "Detected" and "Clear" while the saved value stays the raw state.
  */
 export function activeStateOptions(
-  hass: StatusHass | undefined,
+  hass: Hass | undefined,
   entityId: string,
   selected: readonly string[] = [],
 ): StateOption[] {
@@ -105,7 +105,7 @@ export function activeStateOptions(
 }
 
 function labelFor(
-  hass: StatusHass | undefined,
+  hass: Hass | undefined,
   state: EntityState | undefined,
   value: string,
   currentLabel: string | undefined,

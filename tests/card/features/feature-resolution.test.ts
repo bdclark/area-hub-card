@@ -85,7 +85,7 @@ describe("feature resolution", () => {
   it("holds a custom slot pending, reports missing registration, and recovers", async () => {
     vi.useFakeTimers();
     const card = new AreaHubCard();
-    card.hass = { areas: { kitchen: { name: "Kitchen" } } };
+    card.hass = { states: {}, areas: { kitchen: { name: "Kitchen" } } };
     document.body.append(card);
     card.setConfig({
       area: "kitchen",
@@ -113,7 +113,7 @@ describe("feature resolution", () => {
 
   it("turns HA nested errors into indexed slot errors and clears them on repair", async () => {
     const card = new AreaHubCard();
-    card.hass = { areas: { kitchen: { name: "Kitchen" } } };
+    card.hass = { states: {}, areas: { kitchen: { name: "Kitchen" } } };
     document.body.append(card);
     card.setConfig({
       area: "kitchen",

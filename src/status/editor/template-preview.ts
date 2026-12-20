@@ -1,5 +1,5 @@
 import { isTemplateEngineReady } from "../../shared/template-render";
-import { narrowHass } from "../hass";
+import { narrowHass } from "../../shared/hass";
 import {
   type TemplateIdentity,
   templateIdentity,

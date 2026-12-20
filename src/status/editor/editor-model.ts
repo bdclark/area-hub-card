@@ -7,7 +7,7 @@ import {
   type StatusConfig,
   parseStatusConfig,
 } from "../config";
-import { narrowHass } from "../hass";
+import { narrowHass } from "../../shared/hass";
 import { type ItemEntry, resolveItemEntry } from "../item-view";
 import { type Problem } from "../problems";
 import { resolveFeatureStyles } from "../style-overrides";

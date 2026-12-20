@@ -4,7 +4,7 @@ import {
   isUnsetEntity,
 } from "../shared/action-config";
 import { isRecord } from "../shared/is-record";
-import { type StatusHass, entityStateOf } from "./hass";
+import { type Hass, entityStateOf } from "../shared/hass";
 import { type Problem, warning } from "./problems";
 
 /** The actions the feature supports; state-changing ones are deferred. */
@@ -86,7 +86,7 @@ export function parseTapAction(
 export function resolveTap(
   tap: TapConfig,
   entityId: string | undefined,
-  hass: StatusHass,
+  hass: Hass,
   path: string,
 ): { dispatch: TapDispatch | undefined; problems: Problem[] } {
   if (tap.kind === "passive") return { dispatch: undefined, problems: [] };

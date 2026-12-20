@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { narrowHass } from "../../src/status/hass";
+import { narrowHass } from "../../src/shared/hass";
 import {
   defaultTemplateIcon,
   defaultTemplateName,

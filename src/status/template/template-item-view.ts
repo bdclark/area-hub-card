@@ -1,5 +1,5 @@
 import { isItemVisible } from "../common-fields";
-import { type StatusHass, entityStateOf } from "../hass";
+import { type Hass, entityStateOf } from "../../shared/hass";
 import { templateIdentity, unavailableChipText } from "../identity";
 import type { Resolved } from "../item-view";
 import { type Problem, warning } from "../problems";
@@ -21,7 +21,7 @@ import type { TemplateItemConfig } from "./template-item-config";
  */
 export function resolveTemplateItem(
   item: TemplateItemConfig,
-  hass: StatusHass,
+  hass: Hass,
   rawHass: unknown,
 ): Resolved {
   const base = `items[${item.index}]`;

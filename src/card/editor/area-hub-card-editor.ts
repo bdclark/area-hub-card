@@ -16,6 +16,7 @@ import {
 } from "./editor-config";
 import { alertClassSuggestions } from "../alert-badge";
 import { areaEntities, sensorClassSuggestions } from "../area-entities";
+import { narrowHass } from "../../shared/hass";
 import { isRecord } from "../../shared/is-record";
 import { iconReferenceWarnings } from "../icon-state";
 import { watchLabels } from "../label-registry";
@@ -302,8 +303,9 @@ export class AreaHubCardEditor extends LitElement {
 
   protected override render() {
     if (!this.config) return nothing;
+    const hass = narrowHass(this.hass);
     const eligible = areaEntities(
-      this.hass,
+      hass,
       this.config.area,
       this.config.exclude_entities ?? [],
     );
@@ -312,7 +314,7 @@ export class AreaHubCardEditor extends LitElement {
       "humidity",
     ];
     const suggestions = sensorClassSuggestions(
-      this.hass,
+      hass,
       this.config.area,
       this.config.exclude_entities ?? [],
       this.numericClasses,
@@ -321,7 +323,7 @@ export class AreaHubCardEditor extends LitElement {
     );
     const alertClasses = this.config.alert_classes ?? [];
     const alertSuggestions = alertClassSuggestions(
-      this.hass,
+      hass,
       this.config.area,
       this.config.exclude_entities ?? [],
       alertClasses,
@@ -374,7 +376,7 @@ export class AreaHubCardEditor extends LitElement {
           @value-changed=${this.onFormChanged}
         ></ha-form>
       </div>
-      ${iconReferenceWarnings(this.config, this.hass, this.labels ? new Set(this.labels.keys()) : undefined).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
+      ${iconReferenceWarnings(this.config, hass, this.labels ? new Set(this.labels.keys()) : undefined).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${this.styles.resolve(this.hass).warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${issues.map((issue, index) =>
         issue
