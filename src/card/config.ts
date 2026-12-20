@@ -53,93 +53,97 @@ export const configFields = [
 ] as const;
 export type ConfigField = (typeof configFields)[number];
 
+/** A field's check: the error message for an unusable value, if any. */
+type FieldCheck = (value: unknown) => string | undefined;
+
+const problem = (message: string) => `Area Hub Card: ${message}`;
+
+const isStringList = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const stringField =
+  (field: ConfigField): FieldCheck =>
+  (value) =>
+    typeof value === "string"
+      ? undefined
+      : problem(`${field} must be a string`);
+
+const stringListField =
+  (field: ConfigField, items = "strings"): FieldCheck =>
+  (value) =>
+    isStringList(value)
+      ? undefined
+      : problem(`${field} must be a list of ${items}`);
+
+const oneOfField =
+  (
+    field: ConfigField,
+    allowed: readonly string[],
+    message: string,
+  ): FieldCheck =>
+  (value) =>
+    typeof value === "string" && allowed.includes(value)
+      ? undefined
+      : problem(`${field} ${message}`);
+
+const actionField =
+  (field: ConfigField): FieldCheck =>
+  (value) => {
+    const [found] = checkAction(value, cardActions, field);
+    if (!found) return undefined;
+    // The card has always reported every unusable action name the same way.
+    return problem(
+      found.kind === "malformed"
+        ? found.message
+        : `${field} has an invalid action`,
+    );
+  };
+
+const hexColor = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+const fieldChecks: Readonly<Record<ConfigField, FieldCheck>> = {
+  area: (value) =>
+    typeof value === "string" && value.trim()
+      ? undefined
+      : "Area Hub Card requires a nonempty area ID in area",
+  name: stringField("name"),
+  icon: stringField("icon"),
+  sensor_classes: stringListField("sensor_classes"),
+  alert_classes: stringListField("alert_classes"),
+  icon_state_source: oneOfField(
+    "icon_state_source",
+    ["area_lighting", "entity", "none"],
+    "is invalid",
+  ),
+  icon_state_entity: stringField("icon_state_entity"),
+  light_switch_label: stringField("light_switch_label"),
+  icon_color: (value) =>
+    typeof value === "string" &&
+    (themeColorNames.has(value) || hexColor.test(value))
+      ? undefined
+      : problem("icon_color is invalid"),
+  icon_presentation: oneOfField(
+    "icon_presentation",
+    ["plain", "tinted"],
+    "must be plain or tinted",
+  ),
+  features: (value) =>
+    Array.isArray(value) ? undefined : problem("features must be a list"),
+  features_position: oneOfField(
+    "features_position",
+    ["bottom", "inline"],
+    "must be bottom or inline",
+  ),
+  exclude_entities: stringListField("exclude_entities", "entity IDs"),
+  style_vars: (value) =>
+    isRecord(value) ? undefined : problem("style_vars must be an object"),
+  tap_action: actionField("tap_action"),
+  icon_tap_action: actionField("icon_tap_action"),
+};
+
 export function validateConfigField(field: ConfigField, value: unknown): void {
-  if (field === "area" && (typeof value !== "string" || !value.trim())) {
-    throw new Error("Area Hub Card requires a nonempty area ID in area");
-  }
-  if (field === "name" && typeof value !== "string") {
-    throw new Error("Area Hub Card: name must be a string");
-  }
-  if (field === "icon" && typeof value !== "string") {
-    throw new Error("Area Hub Card: icon must be a string");
-  }
-  if (
-    field === "sensor_classes" &&
-    (!Array.isArray(value) || !value.every((item) => typeof item === "string"))
-  ) {
-    throw new Error("Area Hub Card: sensor_classes must be a list of strings");
-  }
-  if (
-    field === "alert_classes" &&
-    (!Array.isArray(value) || !value.every((item) => typeof item === "string"))
-  ) {
-    throw new Error("Area Hub Card: alert_classes must be a list of strings");
-  }
-  if (
-    field === "icon_state_source" &&
-    (typeof value !== "string" ||
-      !["area_lighting", "entity", "none"].includes(value))
-  ) {
-    throw new Error("Area Hub Card: icon_state_source is invalid");
-  }
-  if (field === "icon_state_entity" && typeof value !== "string") {
-    throw new Error("Area Hub Card: icon_state_entity must be a string");
-  }
-  if (field === "light_switch_label" && typeof value !== "string") {
-    throw new Error("Area Hub Card: light_switch_label must be a string");
-  }
-  if (
-    field === "icon_color" &&
-    (typeof value !== "string" ||
-      !(
-        themeColorNames.has(value) ||
-        /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)
-      ))
-  ) {
-    throw new Error("Area Hub Card: icon_color is invalid");
-  }
-  if (
-    field === "icon_presentation" &&
-    value !== "plain" &&
-    value !== "tinted"
-  ) {
-    throw new Error("Area Hub Card: icon_presentation must be plain or tinted");
-  }
-  if (field === "features" && !Array.isArray(value)) {
-    throw new Error("Area Hub Card: features must be a list");
-  }
-  if (
-    field === "features_position" &&
-    value !== "bottom" &&
-    value !== "inline"
-  ) {
-    throw new Error(
-      "Area Hub Card: features_position must be bottom or inline",
-    );
-  }
-  if (
-    field === "exclude_entities" &&
-    (!Array.isArray(value) ||
-      !value.every((entity) => typeof entity === "string"))
-  ) {
-    throw new Error(
-      "Area Hub Card: exclude_entities must be a list of entity IDs",
-    );
-  }
-  if (field === "style_vars" && !isRecord(value)) {
-    throw new Error("Area Hub Card: style_vars must be an object");
-  }
-  if (field === "tap_action" || field === "icon_tap_action") {
-    const [problem] = checkAction(value, cardActions, field);
-    if (problem) {
-      // The card has always reported every unusable action name the same way.
-      const message =
-        problem.kind === "malformed"
-          ? problem.message
-          : `${field} has an invalid action`;
-      throw new Error(`Area Hub Card: ${message}`);
-    }
-  }
+  const message = fieldChecks[field](value);
+  if (message) throw new Error(message);
 }
 
 export function parseConfig(value: unknown): AreaHubConfig {
