@@ -9,7 +9,7 @@ import {
   previewTemplateFields,
   templateFieldDefaults,
 } from "../../../src/status/editor/template-preview";
-import { makeHass, stateObject } from "../hass-fixture";
+import { makeHass, stateObject } from "../../shared/hass-fixture";
 
 /** What the fake engine returns for a template; an Error is a render failure. */
 let outputs: Record<string, string | Error> = {};

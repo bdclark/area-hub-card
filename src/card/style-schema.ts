@@ -1,10 +1,8 @@
 import {
   type PreparedStyleVars,
-  type ResolvedStyleVars,
   type StyleVarSchema,
   prepareStyleVars,
 } from "../shared/style-vars";
-import type { AreaHubConfig } from "./config";
 
 const cardProperties: Readonly<Record<string, string>> = {
   "--area-hub-card-primary-font-size": "font-size",
@@ -33,11 +31,4 @@ export function prepareCardStyleVars(
   entries: Readonly<Record<string, unknown>> = {},
 ): PreparedStyleVars {
   return prepareStyleVars(entries, cardStyleVarSchema);
-}
-
-export function resolveCardStyleVars(
-  config: AreaHubConfig,
-  hass: unknown,
-): ResolvedStyleVars {
-  return prepareCardStyleVars(config.style_vars).resolve(hass);
 }

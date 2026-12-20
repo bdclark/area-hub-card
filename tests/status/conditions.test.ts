@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { conditionsMet } from "../../src/status/conditions";
 import { parseVisibility } from "../../src/status/visibility-config";
-import { stateObject } from "./hass-fixture";
+import { stateObject } from "../shared/hass-fixture";
 
 type S = ReturnType<typeof stateObject>;
 const lookupOf = (states: S[]) => {

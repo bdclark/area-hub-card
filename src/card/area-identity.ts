@@ -1,6 +1,5 @@
 import { AreaHubConfig } from "./config";
-import type { Hass } from "../shared/hass";
-import { isRecord } from "../shared/is-record";
+import { type Hass, areaNameOf, areaOf, nonblankText } from "../shared/hass";
 
 export type AreaIdentity =
   | { status: "pending" }
@@ -15,18 +14,16 @@ export function resolveAreaIdentity(
     return { status: "pending" };
   }
 
-  const area = hass.areas[config.area];
-  if (!isRecord(area) || typeof area.name !== "string" || !area.name.trim()) {
+  const area = areaOf(hass, config.area);
+  const name = areaNameOf(hass, config.area);
+  if (!area || !name) {
     return { status: "missing" };
   }
 
   return {
     status: "ready",
-    name: config.name?.trim() ? config.name : area.name,
-    icon: config.icon?.trim()
-      ? config.icon
-      : typeof area.icon === "string" && area.icon.trim()
-        ? area.icon
-        : "mdi:texture-box",
+    name: nonblankText(config.name) ?? name,
+    icon:
+      nonblankText(config.icon) ?? nonblankText(area.icon) ?? "mdi:texture-box",
   };
 }

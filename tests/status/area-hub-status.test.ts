@@ -5,7 +5,11 @@ import {
   interpretTemplateResult,
   renderTemplateValue,
 } from "../../src/shared/template-render";
-import { makeHass, stateObject, type FixtureState } from "./hass-fixture";
+import {
+  makeHass,
+  stateObject,
+  type FixtureState,
+} from "../shared/hass-fixture";
 
 beforeAll(async () => {
   await import("../../src/status/area-hub-status");

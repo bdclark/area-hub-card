@@ -9,7 +9,7 @@ vi.hoisted(() => vi.useFakeTimers());
 
 import { parseStatusConfig } from "../../../src/status/config";
 import { resolveRow } from "../../../src/status/item-view";
-import { makeHass, stateObject } from "../hass-fixture";
+import { makeHass, stateObject } from "../../shared/hass-fixture";
 
 afterAll(() => {
   vi.clearAllTimers();

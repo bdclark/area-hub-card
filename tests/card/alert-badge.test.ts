@@ -146,22 +146,18 @@ describe("alert badge selection", () => {
 
   it("falls back to the registry name, then the entity ID, without a usable friendly name", () => {
     const hass = makeHass();
+    const id = "binary_sensor.kitchen_a_door";
     const alert = selectAlert(config, narrowHass(hass))!;
     hass.formatEntityName.mockReturnValue(undefined);
-    expect(
-      alertDescription(config, narrowHass(hass), {
-        ...alert,
-        attributes: {},
-        entry: { name: "Front door contact" },
-      }),
-    ).toBe("Kitchen, Front door contact, Open");
-    expect(
-      alertDescription(config, narrowHass(hass), {
-        ...alert,
-        attributes: { friendly_name: " " },
-        entry: {},
-      }),
-    ).toBe("Kitchen, binary_sensor.kitchen_a_door, Open");
+    hass.states[id]!.attributes.friendly_name = " ";
+    hass.entities[id]!.name = "Front door contact";
+    expect(alertDescription(config, narrowHass(hass), alert)).toBe(
+      "Kitchen, Front door contact, Open",
+    );
+    delete hass.entities[id]!.name;
+    expect(alertDescription(config, narrowHass(hass), alert)).toBe(
+      `Kitchen, ${id}, Open`,
+    );
   });
 
   it("uses the area ID when the area has no usable name", () => {

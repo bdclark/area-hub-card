@@ -36,6 +36,14 @@ describe("area identity", () => {
     ).toEqual({
       status: "missing",
     });
+    expect(
+      resolveAreaIdentity(
+        config,
+        narrowHass({ states: {}, areas: { kitchen: { name: "  " } } }),
+      ),
+    ).toEqual({
+      status: "missing",
+    });
   });
 
   it("uses overrides and preserves nonblank strings exactly", () => {

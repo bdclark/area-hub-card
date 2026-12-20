@@ -8,7 +8,7 @@ vi.unmock("ha-nunjucks");
 vi.hoisted(() => vi.useFakeTimers());
 
 import type { AreaHubStatus } from "../../src/status/area-hub-status";
-import { makeHass, stateObject } from "./hass-fixture";
+import { makeHass, stateObject } from "../shared/hass-fixture";
 
 beforeAll(async () => {
   await import("../../src/status/area-hub-status");

@@ -5,7 +5,7 @@ import {
   resolveTap,
   sameDispatch,
 } from "../../src/status/tap-action";
-import { makeHass, stateObject } from "./hass-fixture";
+import { makeHass, stateObject } from "../shared/hass-fixture";
 
 const path = "items[0].tap_action";
 const hass = narrowHass(

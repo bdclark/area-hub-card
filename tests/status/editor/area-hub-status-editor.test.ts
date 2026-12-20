@@ -11,7 +11,7 @@ import {
 import type { AreaHubStatusEditor } from "../../../src/status/editor/area-hub-status-editor";
 import { ensureCardForm } from "../../../src/shared/ha-elements";
 import { renderTemplateValue } from "../../../src/shared/template-render";
-import { makeHass, stateObject } from "../hass-fixture";
+import { makeHass, stateObject } from "../../shared/hass-fixture";
 
 vi.mock(import("../../../src/shared/ha-elements"), async (importOriginal) => ({
   ...(await importOriginal()),

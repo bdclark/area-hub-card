@@ -4,8 +4,8 @@ import {
   type Hass,
   areaNameOf,
   entityStateOf,
+  formatName,
   formatterText,
-  nonblankText,
 } from "../shared/hass";
 
 export function selectAlert(
@@ -55,10 +55,7 @@ export function alertDescription(
   const state = hass && entityStateOf(hass, alert.entityId);
   const areaName = (hass && areaNameOf(hass, config.area)) ?? config.area;
   const entityName =
-    (state && formatterText(() => hass?.formatEntityName?.(state))) ??
-    nonblankText(alert.attributes.friendly_name) ??
-    nonblankText(alert.entry.name) ??
-    alert.entityId;
+    hass && state ? formatName(hass, state, undefined) : alert.entityId;
   const stateName =
     (state && formatterText(() => hass?.formatEntityState?.(state))) ??
     "Active";

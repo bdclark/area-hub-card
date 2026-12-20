@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   areaNameOf,
   entityStateOf,
+  formatName,
   formatterText,
   narrowHass,
 } from "../../src/shared/hass";
-import { makeHass, stateObject } from "../status/hass-fixture";
+import { makeHass, stateObject } from "./hass-fixture";
 
 describe("entityStateOf", () => {
   it("returns the state object itself", () => {
@@ -88,7 +89,28 @@ describe("areaNameOf", () => {
     expect(areaNameOf(hass, "kitchen")).toBe("Kitchen");
     expect(areaNameOf(hass, "missing")).toBeUndefined();
     expect(
+      areaNameOf({ ...hass, areas: { blank: { name: "  " } } }, "blank"),
+    ).toBeUndefined();
+    expect(
       areaNameOf({ ...hass, areas: undefined }, "kitchen"),
     ).toBeUndefined();
+  });
+});
+
+describe("formatName", () => {
+  it("falls back to the friendly name, the registry name, then the entity ID", () => {
+    const raw = makeHass([
+      stateObject("light.a", "on", { friendly_name: "Lamp" }),
+    ]);
+    raw.formatEntityName.mockImplementation(() => {
+      throw new Error("frontend error");
+    });
+    const state = raw.states["light.a"]!;
+    expect(formatName(narrowHass(raw)!, state, undefined)).toBe("Lamp");
+    state.attributes.friendly_name = " ";
+    raw.entities["light.a"] = { name: "Desk lamp" };
+    expect(formatName(narrowHass(raw)!, state, undefined)).toBe("Desk lamp");
+    raw.entities["light.a"] = { name: null };
+    expect(formatName(narrowHass(raw)!, state, undefined)).toBe("light.a");
   });
 });

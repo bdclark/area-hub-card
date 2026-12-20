@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { parseStatusConfig } from "../../src/status/config";
 import { resolveRow, sameRow } from "../../src/status/item-view";
-import { makeHass, stateObject } from "./hass-fixture";
+import { makeHass, stateObject } from "../shared/hass-fixture";
 
 const type = "custom:area-hub-status";
 const row = (items: unknown[], hass: unknown, context = {}, extra = {}) =>

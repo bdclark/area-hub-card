@@ -3,7 +3,11 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { AreaHubStatus } from "../../src/status/area-hub-status";
 import { parseStatusConfig } from "../../src/status/config";
 import { resolveRow, sameRow } from "../../src/status/item-view";
-import { makeHass, stateObject, type FixtureState } from "./hass-fixture";
+import {
+  makeHass,
+  stateObject,
+  type FixtureState,
+} from "../shared/hass-fixture";
 
 beforeAll(async () => {
   await import("../../src/status/area-hub-status");

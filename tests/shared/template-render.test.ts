@@ -13,13 +13,24 @@ import {
   isTemplateEngineReady,
   renderTemplateValue,
 } from "../../src/shared/template-render";
-import { resolveCardStyleVars } from "../../src/card/style-schema";
+import {
+  type StyleVarSchema,
+  prepareStyleVars,
+} from "../../src/shared/style-vars";
 
 const hass = {
   states: {
     "sensor.source": { state: "on", attributes: {} },
   },
 } as unknown as Parameters<typeof renderTemplate>[0];
+
+const schema: StyleVarSchema = {
+  known: { "--background": { property: "background" } },
+};
+
+function resolveStyles(entries: Record<string, unknown>) {
+  return prepareStyleVars(entries, schema).resolve(hass);
+}
 
 afterAll(() => {
   vi.clearAllTimers();
@@ -29,10 +40,7 @@ afterAll(() => {
 it("preserves CSS escapes that the real package HTML-escapes", () => {
   const template = String.raw`{{ '"\\e001"' }}`;
   expect(renderTemplate(hass, template)).toBe("&quot;&#92;e001&quot;");
-  const result = resolveCardStyleVars(
-    { area: "kitchen", style_vars: { "--glyph": template } },
-    hass,
-  );
+  const result = resolveStyles({ "--glyph": template });
   expect(result.values.get("--glyph")).toBe(String.raw`"\e001"`);
   expect(result.warnings).toEqual([]);
 });
@@ -51,27 +59,16 @@ it.each([
   ['{% set font = "Roboto" %}{{ font }}', "Roboto"],
   [String.raw`{{ 'a & b <c> "d"' }}`, 'a & b <c> "d"'],
 ])("preserves CSS text when rendering %s", (template, expected) => {
-  const result = resolveCardStyleVars(
-    { area: "kitchen", style_vars: { "--text": template } },
-    hass,
-  );
+  const result = resolveStyles({ "--text": template });
   expect(result.values.get("--text")).toBe(expected);
   expect(result.warnings).toEqual([]);
 });
 
 it("validates expression-generated background quotes as CSS", () => {
-  const result = resolveCardStyleVars(
-    {
-      area: "kitchen",
-      style_vars: {
-        "--area-hub-card-background": String.raw`{{ 'url("/local/a.png")' }}`,
-      },
-    },
-    hass,
-  );
-  expect(result.values.get("--area-hub-card-background")).toBe(
-    'url("/local/a.png")',
-  );
+  const result = resolveStyles({
+    "--background": String.raw`{{ 'url("/local/a.png")' }}`,
+  });
+  expect(result.values.get("--background")).toBe('url("/local/a.png")');
   expect(result.warnings).toEqual([]);
 });
 
@@ -120,13 +117,10 @@ it("omits templates silently when the engine is absent and recovers when restore
   vi.stubGlobal("haNunjucks", undefined);
   try {
     expect(isTemplateEngineReady()).toBe(false);
-    const result = resolveCardStyleVars(
-      {
-        area: "kitchen",
-        style_vars: { "--text": "{{ 56 }}px", "--static": "12px" },
-      },
-      hass,
-    );
+    const result = resolveStyles({
+      "--text": "{{ 56 }}px",
+      "--static": "12px",
+    });
     expect([...result.values]).toEqual([["--static", "12px"]]);
     expect(result.warnings).toEqual([]);
   } finally {

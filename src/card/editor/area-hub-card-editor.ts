@@ -20,7 +20,7 @@ import { narrowHass } from "../../shared/hass";
 import { isRecord } from "../../shared/is-record";
 import { iconReferenceWarnings } from "../icon-state";
 import { watchLabels } from "../label-registry";
-import { NumericClassRegistry } from "../numeric-class-registry";
+import { NumericClassRegistry } from "./numeric-class-registry";
 import { prepareCardStyleVars } from "../style-schema";
 
 import {

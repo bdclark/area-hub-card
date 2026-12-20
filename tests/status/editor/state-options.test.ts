@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { narrowHass } from "../../../src/shared/hass";
 import { activeStateOptions } from "../../../src/status/editor/state-options";
-import { makeHass, stateObject, type FixtureState } from "../hass-fixture";
+import {
+  makeHass,
+  stateObject,
+  type FixtureState,
+} from "../../shared/hass-fixture";
 
 /** A formatter that honors the second argument, as Home Assistant's does. */
 const labels: Record<string, string> = {

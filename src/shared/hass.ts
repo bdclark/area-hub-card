@@ -77,10 +77,7 @@ export function entityStateOf(
 
 /** The area's name, or undefined when the registry has no usable name for it. */
 export function areaNameOf(hass: Hass, areaId: string): string | undefined {
-  const area = areaOf(hass, areaId);
-  return area && typeof area.name === "string" && area.name
-    ? area.name
-    : undefined;
+  return nonblankText(areaOf(hass, areaId)?.name);
 }
 
 /** The value when it is a string with visible text. */
@@ -113,7 +110,8 @@ export function formatterText(format: () => unknown): string | undefined {
 /**
  * Home Assistant's default entity name (device name then entity name) or, with
  * name parts, the formatted parts. A formatter that is missing or throws falls
- * back to the friendly name and then the entity ID, so a label always exists.
+ * back to the friendly name, the entity registry name and then the entity ID,
+ * so a label always exists.
  */
 export function formatName(
   hass: Hass,
@@ -127,8 +125,14 @@ export function formatName(
         : hass.formatEntityName?.(state),
     ) ??
     nonblankText(state.attributes.friendly_name) ??
+    registryNameOf(hass, state.entity_id) ??
     state.entity_id
   );
+}
+
+function registryNameOf(hass: Hass, entityId: string): string | undefined {
+  const entry = hass.entities[entityId];
+  return isRecord(entry) ? nonblankText(entry.name) : undefined;
 }
 
 /** Home Assistant's localized, unit-aware state text. */

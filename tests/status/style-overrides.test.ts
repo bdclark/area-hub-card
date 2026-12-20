@@ -13,7 +13,7 @@ import { parseStatusConfig } from "../../src/status/config";
 import { resolveRow } from "../../src/status/item-view";
 import { renderTemplateValue } from "../../src/shared/template-render";
 import { interpretTemplateResult } from "../../src/shared/template-syntax";
-import { makeHass, stateObject } from "./hass-fixture";
+import { makeHass, stateObject } from "../shared/hass-fixture";
 
 const type = "custom:area-hub-status";
 

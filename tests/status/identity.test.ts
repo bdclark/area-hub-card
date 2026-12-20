@@ -6,7 +6,7 @@ import {
   notFoundIcon,
   templateIdentity,
 } from "../../src/status/identity";
-import { makeHass, stateObject } from "./hass-fixture";
+import { makeHass, stateObject } from "../shared/hass-fixture";
 
 const hass = narrowHass(
   makeHass([stateObject("light.a", "on", { entity_name: "Lamp" })]),

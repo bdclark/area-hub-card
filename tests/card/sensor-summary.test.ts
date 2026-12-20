@@ -231,8 +231,8 @@ describe("sensor summary", () => {
     ).toBe("68 °F");
   });
 
-  it("omits a designated entity whose state formatter fails", () => {
-    const hass = makeHass([sensor("remote", "19")]);
+  it("formats a designated entity itself when the state formatter fails", () => {
+    const hass = makeHass([sensor("remote", "19.5")]);
     hass.areas.kitchen!.temperature_entity_id = "sensor.remote";
     hass.formatEntityState.mockImplementation(() => {
       throw new Error("frontend error");
@@ -242,7 +242,7 @@ describe("sensor summary", () => {
         { area: "kitchen", sensor_classes: ["temperature"] },
         narrowHass(hass),
       ),
-    ).toBeUndefined();
+    ).toBe("19.5 °C");
   });
 
   it("uses a designated entity without filtering or aggregation fallback", () => {

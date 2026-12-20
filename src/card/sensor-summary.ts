@@ -186,9 +186,17 @@ export function sensorSummary(
             : undefined;
       if (typeof designatedId === "string" && designatedId) {
         const designated = entityStateOf(hass, designatedId);
-        if (!designated || parseReading(designated.state) === undefined)
-          return undefined;
-        return formatterText(() => hass.formatEntityState?.(designated));
+        const reading = designated && parseReading(designated.state);
+        if (!designated || reading === undefined) return undefined;
+        const unit = designated.attributes.unit_of_measurement;
+        return (
+          formatterText(() => hass.formatEntityState?.(designated)) ??
+          formatSensorValue(
+            reading,
+            typeof unit === "string" ? unit : "",
+            hass.locale,
+          )
+        );
       }
 
       const sensors = sensorReadings(entities, sensorClass);

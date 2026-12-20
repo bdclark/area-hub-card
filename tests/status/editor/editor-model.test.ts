@@ -21,7 +21,7 @@ import {
   entityFormState,
   shownEntityControls,
 } from "../../../src/status/editor/entity-editor-model";
-import { makeHass, stateObject } from "../hass-fixture";
+import { makeHass, stateObject } from "../../shared/hass-fixture";
 
 const type = "custom:area-hub-status";
 const hass = makeHass([
