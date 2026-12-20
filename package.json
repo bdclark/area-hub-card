@@ -31,7 +31,8 @@
     "test:ha:serve": "uv run --locked python dev/ha/run.py test -- --project=serve",
     "test:harness": "uv run --locked python -m unittest discover -s dev/ha/tests -t dev/ha",
     "lint:python": "uv run --locked ruff check dev/ha",
-    "format:python:check": "uv run --locked ruff format --check dev/ha"
+    "format:python:check": "uv run --locked ruff format --check dev/ha",
+    "deploy:local": "node scripts/deploy-local.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
