@@ -111,6 +111,9 @@ export class AreaHubCard extends LitElement {
         var(--tile-icon-size, 36px)
       );
       flex: none;
+      /* The default 36px icon in the 56px row leaves 10px above and below.
+         Keep that clearance when a larger container grows the row. */
+      margin-block: 10px;
       display: grid;
       place-items: center;
       color: var(--state-icon-color);
