@@ -30,6 +30,7 @@ import {
   formSchema,
   FormField,
 } from "./editor-form";
+import { fireConfigChanged, fireEvent } from "../../shared/ha-events";
 
 interface EditDetail {
   subElementConfig?: { index?: number; type?: string };
@@ -152,13 +153,7 @@ export class AreaHubCardEditor extends LitElement {
     this.styles = prepareCardStyleVars(this.config.style_vars);
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
     this.watchLabels();
-    this.dispatchEvent(
-      new CustomEvent("config-changed", {
-        bubbles: true,
-        composed: true,
-        detail: { config: saved },
-      }),
-    );
+    fireConfigChanged(this, saved);
     this.requestUpdate();
   }
 
@@ -261,31 +256,24 @@ export class AreaHubCardEditor extends LitElement {
     const feature = this.config?.features?.[index ?? -1];
     if (!this.config || index === undefined || !isRecord(feature)) return;
     let expectedFeatures = JSON.stringify(this.config.features);
-    this.dispatchEvent(
-      new CustomEvent("edit-sub-element", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          config: feature,
-          saveConfig: (newFeature: unknown) => {
-            if (!this.config) return;
-            // Home Assistant detaches/reinitializes the main editor while its
-            // nested editor is open. Compare saved semantics, not display identity.
-            if (JSON.stringify(this.config.features) !== expectedFeatures)
-              return;
-            const features = [...(this.config.features ?? [])];
-            features[index] = newFeature;
-            this.emitConfig({ ...this.config, features });
-            expectedFeatures = JSON.stringify(this.config.features);
-          },
-          context: {
-            area_id: this.config.area,
-            exclude_entities: this.config.exclude_entities ?? [],
-          },
-          type: "feature",
-        },
-      }),
-    );
+    fireEvent(this, "edit-sub-element", {
+      config: feature,
+      saveConfig: (newFeature: unknown) => {
+        if (!this.config) return;
+        // Home Assistant detaches/reinitializes the main editor while its
+        // nested editor is open. Compare saved semantics, not display identity.
+        if (JSON.stringify(this.config.features) !== expectedFeatures) return;
+        const features = [...(this.config.features ?? [])];
+        features[index] = newFeature;
+        this.emitConfig({ ...this.config, features });
+        expectedFeatures = JSON.stringify(this.config.features);
+      },
+      context: {
+        area_id: this.config.area,
+        exclude_entities: this.config.exclude_entities ?? [],
+      },
+      type: "feature",
+    });
   }
 
   protected override render() {

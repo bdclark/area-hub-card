@@ -18,6 +18,7 @@ import { LabelSubscription } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
 import { applyStyleVars } from "../shared/style-vars";
 import { prepareCardStyleVars } from "./style-schema";
+import { fireTapAction } from "../shared/ha-events";
 
 declare global {
   interface Window {
@@ -437,13 +438,7 @@ export class AreaHubCard extends LitElement {
       return;
     // Home Assistant's hass-action handler reads tap_action from the event config.
     const config = icon ? { ...this.config, tap_action: action } : this.config;
-    this.dispatchEvent(
-      new CustomEvent("hass-action", {
-        bubbles: true,
-        composed: true,
-        detail: { config, action: "tap" },
-      }),
-    );
+    fireTapAction(this, config);
   }
 
   private onActionKeydown(event: KeyboardEvent, icon: boolean): void {

@@ -47,6 +47,7 @@ import { narrowHass } from "../../shared/hass";
 import { editorTag } from "../registration";
 import { activeStateOptions } from "./state-options";
 import { statusActions } from "../tap-action";
+import { fireConfigChanged } from "../../shared/ha-events";
 
 interface FormSchemaItem {
   name: string;
@@ -205,13 +206,7 @@ export class AreaHubStatusEditor extends LitElement {
   private commit(next: FeatureObject, open?: OpenItem): void {
     this.feature = next;
     this.open = open;
-    this.dispatchEvent(
-      new CustomEvent("config-changed", {
-        bubbles: true,
-        composed: true,
-        detail: { config: next },
-      }),
-    );
+    fireConfigChanged(this, next);
     this.requestUpdate();
   }
 

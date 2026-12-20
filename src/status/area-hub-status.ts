@@ -12,6 +12,7 @@ import {
 } from "./registration";
 import { isRecord } from "../shared/is-record";
 import type { TapDispatch } from "./tap-action";
+import { fireTapAction } from "../shared/ha-events";
 
 /**
  * The Area Hub Status card feature. It only renders and coordinates updates:
@@ -291,16 +292,7 @@ export class AreaHubStatus extends LitElement {
   private fireAction(tap: TapDispatch): void {
     // Home Assistant's hass-action handler resolves the More-info target from
     // tap_action.entity, then entity, and owns navigation and confirmation.
-    this.dispatchEvent(
-      new CustomEvent("hass-action", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          config: { entity: tap.entity, tap_action: tap.tapAction },
-          action: "tap",
-        },
-      }),
-    );
+    fireTapAction(this, { entity: tap.entity, tap_action: tap.tapAction });
   }
 
   private renderItem(item: ItemView) {
