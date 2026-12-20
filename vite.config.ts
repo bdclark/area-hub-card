@@ -5,7 +5,7 @@ export default defineConfig({
   build: {
     target: "es2022",
     lib: {
-      entry: "src/area-hub-card.ts",
+      entry: "src/index.ts",
       formats: ["es"],
       fileName: () => "area-hub-card.js",
     },

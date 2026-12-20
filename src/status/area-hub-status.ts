@@ -1,8 +1,8 @@
 import { css, html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { applyStyleVars } from "../style-vars";
-import "./area-hub-status-editor";
+import { applyStyleVars } from "../shared/style-vars";
+import "./editor/area-hub-status-editor";
 import { parseStatusConfig, type StatusConfig } from "./config";
 import { type ItemView, resolveRow, type RowView, sameRow } from "./item-view";
 import {
@@ -10,7 +10,7 @@ import {
   getStubConfig,
   registerStatusFeature,
 } from "./registration";
-import { isRecord } from "../is-record";
+import { isRecord } from "../shared/is-record";
 import type { TapDispatch } from "./tap-action";
 
 /**

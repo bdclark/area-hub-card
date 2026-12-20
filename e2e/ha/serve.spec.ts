@@ -24,7 +24,7 @@ test("manual edits survive a rebuild and reload, and browser close signals compl
     await saveName(page, "Manual tinkering");
     await page.getByRole("button", { name: "Done", exact: true }).click();
     const resource = join(session.resourceDirectory, "area-hub-card.js");
-    const source = resolve("src/area-hub-card.ts");
+    const source = resolve("src/index.ts");
     const originalTimes = await stat(source);
     const before = (await stat(resource)).mtimeMs;
     try {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
-vi.unmock("../../src/template-render");
+vi.unmock("../../src/shared/template-render");
 vi.unmock("ha-nunjucks");
 // The real package polls for a connected Home Assistant root; these tests use
 // its environment directly, as the renderer suite does.

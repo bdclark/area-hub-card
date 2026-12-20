@@ -4,7 +4,7 @@ import type { AreaHubStatus } from "../../src/status/area-hub-status";
 import {
   interpretTemplateResult,
   renderTemplateValue,
-} from "../../src/template-render";
+} from "../../src/shared/template-render";
 import { makeHass, stateObject, type FixtureState } from "./hass-fixture";
 
 beforeAll(async () => {

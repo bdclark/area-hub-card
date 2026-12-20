@@ -1,4 +1,4 @@
-import { isRecord } from "../is-record";
+import { isRecord } from "../shared/is-record";
 import { statusFeatureType } from "./config";
 
 /** The element tag Home Assistant derives from `custom:area-hub-status`. */

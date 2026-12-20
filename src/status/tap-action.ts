@@ -2,8 +2,8 @@ import {
   type ActionProblem,
   checkAction,
   isUnsetEntity,
-} from "../action-config";
-import { isRecord } from "../is-record";
+} from "../shared/action-config";
+import { isRecord } from "../shared/is-record";
 import { type StatusHass, entityStateOf } from "./hass";
 import { type Problem, warning } from "./problems";
 

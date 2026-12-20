@@ -1,4 +1,4 @@
-import { type PreparedStyleVars, prepareStyleVars } from "../style-vars";
+import { type PreparedStyleVars, prepareStyleVars } from "../shared/style-vars";
 import type { StyleEntries } from "./common-fields";
 import { type Problem, warning } from "./problems";
 import { featureStyleSchema, itemStyleSchema } from "./style-schema";

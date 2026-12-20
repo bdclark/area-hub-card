@@ -7,7 +7,7 @@ import { vi } from "vitest";
 // fire after a test's DOM is torn down. Suites that need it call
 // `vi.unmock("ha-nunjucks")`.
 vi.mock("ha-nunjucks", () => ({}));
-vi.mock("../src/template-render", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/template-render")>()),
+vi.mock("../src/shared/template-render", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/shared/template-render")>()),
   renderTemplateValue: vi.fn((_hass: unknown, template: string) => template),
 }));

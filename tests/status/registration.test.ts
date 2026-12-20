@@ -66,7 +66,7 @@ describe("registration", () => {
   });
 
   it("is registered with the card bundle entry", async () => {
-    await import("../../src/area-hub-card");
+    await import("../../src");
     expect(customElements.get("area-hub-status")).toBeDefined();
     expect(customElements.get("area-hub-status-editor")).toBeDefined();
     expect(

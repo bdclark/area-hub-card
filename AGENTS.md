@@ -15,6 +15,7 @@ Use `npm run ha:serve` / `npm run test:e2e` for behavior that unit tests with mo
 
 ## Structure
 
+- `src/index.ts` is the bundle entry. `src/card/` and `src/status/` hold code for the card and the status feature (each with an `editor/` folder); `src/shared/` holds modules both use. `tests/` mirrors `src/`.
 - Keep `area-hub-card.ts` and the editor focused on rendering and coordination. Domain logic (config validation, entity selection, sensor calculations, alert selection) lives in modules with no Lit or DOM dependency, and is shared by the card and editor.
 - Split modules that take on more than one job. No catch-all `utils` files or pass-through layers.
 

@@ -1,7 +1,7 @@
-import { isTemplateEngineReady } from "../template-render";
+import { isTemplateEngineReady } from "../shared/template-render";
 import type { Appearance } from "./appearance";
 import type { Alignment, ItemConfig, StatusConfig } from "./config";
-import { resolveEntityItem } from "./entity-item-view";
+import { resolveEntityItem } from "./entity/entity-item-view";
 import {
   type EntityState,
   type StatusHass,
@@ -11,7 +11,7 @@ import {
 import { diagnostic, type Problem } from "./problems";
 import { resolveFeatureStyles, resolveItemStyles } from "./style-overrides";
 import { type TapDispatch, sameDispatch } from "./tap-action";
-import { resolveTemplateItem } from "./template-item-view";
+import { resolveTemplateItem } from "./template/template-item-view";
 
 /** Everything the renderer needs for one visible item. */
 export interface ItemView {

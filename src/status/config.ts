@@ -1,5 +1,5 @@
-import { isRecord } from "../is-record";
-import { isValidEntityId } from "../entity-id";
+import { isRecord } from "../shared/is-record";
+import { isValidEntityId } from "../shared/entity-id";
 import { effectiveActiveStates } from "./appearance";
 import {
   type StyleEntries,
@@ -15,13 +15,13 @@ import {
   normalizeIcon,
   normalizeName,
   normalizeStateContent,
-} from "./entity-fields";
+} from "./entity/entity-fields";
 import { diagnostic, type Problem, warning } from "./problems";
 import { type TapConfig } from "./tap-action";
 import {
   type TemplateItemConfig,
   parseTemplateItem,
-} from "./template-item-config";
+} from "./template/template-item-config";
 
 export const statusFeatureType = "custom:area-hub-status";
 

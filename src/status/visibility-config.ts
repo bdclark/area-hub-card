@@ -1,5 +1,5 @@
-import { isRecord } from "../is-record";
-import { isValidEntityId } from "../entity-id";
+import { isRecord } from "../shared/is-record";
+import { isValidEntityId } from "../shared/entity-id";
 import { type Condition, classifyBound } from "./conditions";
 import { type Problem, warning } from "./problems";
 

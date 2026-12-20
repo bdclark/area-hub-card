@@ -1,4 +1,4 @@
-import { isRecord } from "../is-record";
+import { isRecord } from "../shared/is-record";
 
 /** The slice of a Home Assistant state object the feature reads. */
 export interface EntityState {

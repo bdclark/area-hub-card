@@ -1,4 +1,4 @@
-import { isRecord } from "../is-record";
+import { isRecord } from "../shared/is-record";
 import type { Condition, StateLookup } from "./conditions";
 import { conditionsMet } from "./conditions";
 import { type Problem, warning } from "./problems";

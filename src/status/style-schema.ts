@@ -1,4 +1,4 @@
-import type { StyleVarRule, StyleVarSchema } from "../style-vars";
+import type { StyleVarRule, StyleVarSchema } from "../shared/style-vars";
 import type { StyleEntries } from "./common-fields";
 
 const prefix = "--area-hub-status-";

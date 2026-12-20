@@ -1,4 +1,4 @@
-import { isValidEntityId } from "../entity-id";
+import { isValidEntityId } from "../shared/entity-id";
 import { type EntityState } from "./hass";
 
 /**
