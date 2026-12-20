@@ -20,6 +20,9 @@ uv sync --locked
 npx playwright install chromium
 ```
 
+To use Firefox or WebKit (Safari's engine), also install it, for example
+`npx playwright install webkit`.
+
 On Linux, use `npx playwright install --with-deps chromium` to include browser
 system libraries. Interactive and headed runs need a graphical session. Use
 `xvfb-run -a` on headless Linux. The harness uses the selected Docker context
@@ -36,6 +39,14 @@ configuration is bind-mounted from the local filesystem.
 | `npm run test:harness`        | Run Python harness unit tests without Docker.  |
 | `npm run lint:python`         | Check Python code with Ruff.                   |
 | `npm run format:python:check` | Check Python formatting with Ruff.             |
+
+Every command runs in Chromium unless you add `--browser firefox` or
+`--browser webkit`, for example `npm run ha:serve -- --browser webkit` or
+`npm run test:e2e -- --browser webkit -- --grep layout`. In test mode it picks
+the matching Playwright project, and the `serve` project launches the same
+browser. Playwright's WebKit is close to Safari's layout engine but is not
+Safari or the Home Assistant iOS app, so still check a real device before a
+release. CI runs Chromium only.
 
 The default is Home Assistant **2026.5.0**. Use `--ha current` (or `--ha stable`)
 to pull and run the current stable image. If the pull fails, the run stops.
@@ -123,5 +134,19 @@ The runner cleans up on normal exit, browser close, Ctrl-C, and startup or test
 failure. Shutdown can take about 30 seconds if the browser is unresponsive.
 To exercise the failure path, run `npm run test:e2e -- -- --project=missing` and
 check that the run fails with both `container_removed` and
-`temporary_files_removed` set to `true`. If setup or cleanup fails, use the run
-report and retained logs to see which stage failed.
+`temporary_files_removed` set to `true`. If setup or cleanup fails, the report's
+`error` field says why, and the run report and retained logs show which stage
+failed.
+
+The runner turns off testcontainers' Ryuk reaper by default, because its
+startup fails intermittently on Docker Desktop ("Port mapping ... is not
+available") before Home Assistant starts. Set
+`TESTCONTAINERS_RYUK_DISABLED=false` to turn it back on for a run. Without Ryuk,
+a run that is killed outright (`kill -9`, a crash) can leave its Home Assistant
+container running. The next run lists any harness containers it finds, without
+removing them, since one may belong to a run still in progress. When no other
+run is in progress, remove them with:
+
+```bash
+docker rm -f $(docker ps -aq --filter label=area-hub-card.harness=true)
+```

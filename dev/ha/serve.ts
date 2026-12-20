@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium } from "@playwright/test";
+import { chromium, firefox, webkit } from "@playwright/test";
 import {
   authenticate,
   dashboardUrl,
@@ -9,8 +9,25 @@ import {
 } from "./session.ts";
 import { watchCard } from "./build.ts";
 
-export async function openManualSession(session: Session) {
-  const browser = await chromium.launch({
+const browsers = { chromium, firefox, webkit };
+export type BrowserName = keyof typeof browsers;
+
+/** The browser the harness runner selected; Chromium unless --browser was given. */
+export function selectedBrowser(
+  value = process.env.HA_HARNESS_BROWSER,
+): BrowserName {
+  if (value === undefined || value === "") return "chromium";
+  if (value in browsers) return value as BrowserName;
+  throw new Error(
+    `Unknown browser "${value}"; use chromium, firefox, or webkit`,
+  );
+}
+
+export async function openManualSession(
+  session: Session,
+  browserName: BrowserName = selectedBrowser(),
+) {
+  const browser = await browsers[browserName].launch({
     headless: false,
     handleSIGINT: false,
     handleSIGTERM: false,

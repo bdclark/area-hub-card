@@ -16,6 +16,7 @@ playwright-report/
 # Local environment settings
 .env.local
 .env.*.local
+.local/
 
 # Downloaded Home Assistant dashboard resources
 dev/ha/www/*.js

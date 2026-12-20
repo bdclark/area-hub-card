@@ -20,6 +20,60 @@ from testcontainers.core.exceptions import ContainerStartException
 from versions import IMAGE_REPOSITORY, VERSIONS, validate_version
 
 ROOT = DIRECTORY.parents[1]
+LABEL = "area-hub-card.harness"
+
+
+def disable_reaper():
+    """Leave cleanup to this harness unless the caller chose otherwise.
+
+    testcontainers starts a Ryuk reaper container before the first container
+    of a process, and on Docker Desktop its port lookup fails intermittently
+    ("Port mapping ... is not available") before HA even starts. The harness
+    already stops, verifies, and reports its own container on every exit it
+    can handle; Ryuk only adds cleanup after a hard kill, which
+    `warn_leftovers` reports on the next run instead.
+    """
+    os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
+
+
+def warn_leftovers():
+    """Report harness containers already present, without removing them.
+
+    One may belong to a run still in progress, such as a parallel run against
+    another HA version, so removing them here could break that run.
+    """
+    try:
+        found = subprocess.check_output(
+            [
+                "docker",
+                "container",
+                "ls",
+                "--all",
+                "--filter",
+                f"label={LABEL}=true",
+                "--format",
+                '{{.ID}}  {{.Status}}  {{.Label "area-hub-card.mode"}}',
+            ],
+            text=True,
+        ).strip()
+    except Exception:
+        # Only advice; the run itself reports any real Docker problem.
+        return
+    if not found:
+        return
+    print(
+        "Warning: harness containers from another run are present. If no other "
+        "run is in progress, remove them with:\n"
+        f"  docker rm -f $(docker ps -aq --filter label={LABEL}=true)\n"
+        + "\n".join(f"  {line}" for line in found.splitlines()),
+        flush=True,
+    )
+
+
+def describe(error):
+    """The error as one bounded line for the report, so a failure says why."""
+    text = f"{type(error).__name__}: {error}".strip().rstrip(":")
+    return text if len(text) <= 500 else text[:497] + "..."
 
 
 @dataclass(frozen=True)
@@ -65,7 +119,7 @@ def remove_temporary(temporary, version):
                 "run",
                 "--rm",
                 "--network=none",
-                "--label=area-hub-card.harness=true",
+                f"--label={LABEL}=true",
                 "--volume",
                 f"{temporary.name}:/cleanup",
                 "--entrypoint",
@@ -114,6 +168,8 @@ def environment(mode, version):
                 ],
                 text=True,
             ).strip()
+        disable_reaper()
+        warn_leftovers()
         if version == "stable":
             print("Pulling the latest stable Home Assistant image", flush=True)
             consume(["docker", "pull", f"{IMAGE_REPOSITORY}:stable"], ROOT)
@@ -146,9 +202,7 @@ def environment(mode, version):
         # The fluent helper accepts only a host port. Docker's binding tuple
         # confines the randomly allocated port to loopback as well.
         ha.ports["8123"] = ("127.0.0.1", None)
-        ha.with_kwargs(
-            labels={"area-hub-card.harness": "true", "area-hub-card.mode": mode}
-        )
+        ha.with_kwargs(labels={LABEL: "true", "area-hub-card.mode": mode})
         print(f"Starting disposable Home Assistant {version}", flush=True)
         with ha:
             summary.update(
@@ -213,11 +267,11 @@ def environment(mode, version):
                 except Exception as error:
                     summary["log_error"] = str(error)
                 raise
-    except (KeyboardInterrupt, SystemExit):
-        summary["state"] = "interrupted"
+    except (KeyboardInterrupt, SystemExit) as error:
+        summary.update(state="interrupted", error=describe(error))
         raise
-    except Exception:
-        summary["state"] = "failed"
+    except Exception as error:
+        summary.update(state="failed", error=describe(error))
         raise
     finally:
         cleanup_errors = []

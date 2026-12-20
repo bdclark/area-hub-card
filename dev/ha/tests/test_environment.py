@@ -53,6 +53,11 @@ class LifecycleTests(unittest.TestCase):
         self.enterContext(patch.object(environment, "ROOT", Path(self.directory)))
         self.enterContext(patch("builtins.print"))
         self.enterContext(patch.dict(os.environ, {"DOCKER_HOST": "unix:///unused"}))
+        # Covered by ReaperAndLeftoverTests; here `inspect` counts only the
+        # cleanup lookup of the run's own container.
+        self.warn_leftovers = self.enterContext(
+            patch.object(environment, "warn_leftovers")
+        )
         self.consume = self.enterContext(patch.object(environment, "consume"))
         self.prepare = self.enterContext(patch.object(environment, "prepare"))
         self.inspect = self.enterContext(
@@ -153,6 +158,7 @@ class LifecycleTests(unittest.TestCase):
                 self.fail("failed setup must not yield")
         self.assert_clean("failed")
         self.inspect.assert_not_called()
+        self.assertEqual(self.report()["error"], "RuntimeError: download failed")
 
     def test_failure_before_container_creation_does_not_mask_the_startup_error(self):
         self.ha.__enter__.side_effect = RuntimeError("reaper failed")
@@ -164,6 +170,7 @@ class LifecycleTests(unittest.TestCase):
                 self.fail("failed startup must not yield")
         self.assert_clean("failed")
         self.inspect.assert_not_called()
+        self.assertEqual(self.report()["error"], "RuntimeError: reaper failed")
 
     def test_failed_startup_checks_any_container_created_before_failure(self):
         self.ha.__enter__.side_effect = RuntimeError("onboarding failed")
@@ -173,6 +180,28 @@ class LifecycleTests(unittest.TestCase):
         self.assert_clean("failed")
         self.assertEqual(self.report()["container_id"], "owned-container")
         self.inspect.assert_called_once()
+
+    def test_success_and_interruption_reports(self):
+        with environment.environment("test", "2026.5.0"):
+            pass
+        self.assertNotIn("error", self.report())
+        self.warn_leftovers.assert_called_once()
+        for path in Path(self.directory).glob("test-results/ha/*/lifecycle.json"):
+            path.unlink()
+        with self.assertRaises(KeyboardInterrupt):
+            with environment.environment("test", "2026.5.0"):
+                raise KeyboardInterrupt
+        self.assert_clean("interrupted")
+        self.assertEqual(self.report()["error"], "KeyboardInterrupt")
+
+    def test_a_long_error_is_shortened_in_the_report(self):
+        self.prepare.side_effect = RuntimeError("x" * 2000)
+        with self.assertRaises(RuntimeError):
+            with environment.environment("test", "2026.5.0"):
+                self.fail("failed setup must not yield")
+        error = self.report()["error"]
+        self.assertEqual(len(error), 500)
+        self.assertTrue(error.endswith("..."))
 
     def test_incomplete_removal_fails_the_run_and_still_removes_temporary_files(self):
         self.inspect.return_value = "owned-container"
@@ -260,3 +289,42 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.report()["image_id"], self.image_id)
         self.assertIsNone(self.report()["image_digest"])
         self.initialize.assert_not_called()
+
+
+class ReaperAndLeftoverTests(unittest.TestCase):
+    def test_reaper_is_disabled_unless_the_caller_chose(self):
+        with patch.dict(os.environ, {}, clear=True):
+            environment.disable_reaper()
+            self.assertEqual(os.environ["TESTCONTAINERS_RYUK_DISABLED"], "true")
+        with patch.dict(os.environ, {"TESTCONTAINERS_RYUK_DISABLED": "false"}):
+            environment.disable_reaper()
+            self.assertEqual(os.environ["TESTCONTAINERS_RYUK_DISABLED"], "false")
+
+    def test_leftover_containers_are_reported_and_left_in_place(self):
+        with (
+            patch.object(
+                environment.subprocess,
+                "check_output",
+                return_value="abc123  Up 5 minutes  serve\n",
+            ) as listing,
+            patch("builtins.print") as output,
+            patch.object(environment.subprocess, "run") as run,
+        ):
+            environment.warn_leftovers()
+        self.assertIn("label=area-hub-card.harness=true", listing.call_args.args[0])
+        message = output.call_args.args[0]
+        self.assertIn("abc123  Up 5 minutes  serve", message)
+        self.assertIn("docker rm -f", message)
+        run.assert_not_called()
+
+    def test_no_leftovers_or_a_docker_error_prints_nothing(self):
+        for outcome in (
+            {"return_value": ""},
+            {"side_effect": subprocess.CalledProcessError(1, "docker")},
+        ):
+            with (
+                patch.object(environment.subprocess, "check_output", **outcome),
+                patch("builtins.print") as output,
+            ):
+                environment.warn_leftovers()
+            output.assert_not_called()
