@@ -316,10 +316,6 @@ export class AreaHubCardEditor extends LitElement {
       alertClasses,
       eligible,
     );
-    const localize =
-      isRecord(this.hass) && typeof this.hass.localize === "function"
-        ? (this.hass.localize as (key: string) => string)
-        : undefined;
     const data = formData(this.config, this.draftSource, this.draftActions);
     const schema = formSchema(
       data,
@@ -330,7 +326,7 @@ export class AreaHubCardEditor extends LitElement {
       suggestions,
       alertSuggestions,
       this.labelSubscription.labels,
-      localize,
+      hass?.localize,
     );
     this.displayedData = data;
     const schemaKey = JSON.stringify(schema);

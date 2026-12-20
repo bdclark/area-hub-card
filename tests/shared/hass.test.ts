@@ -54,16 +54,24 @@ describe("narrowHass", () => {
     expect(hass.locale).toBe(locale);
   });
 
-  it("binds formatters to the original hass object", () => {
+  it("binds formatters and localize to the original hass object", () => {
     const raw = {
       states: {},
       prefix: "x",
       formatEntityState(this: { prefix: string }) {
         return this.prefix;
       },
+      localize(this: { prefix: string }, key: string) {
+        return `${this.prefix}:${key}`;
+      },
     };
     const state = stateObject("light.a", "on");
-    expect(narrowHass(raw)!.formatEntityState?.(state)).toBe("x");
+    const hass = narrowHass(raw)!;
+    expect(hass.formatEntityState?.(state)).toBe("x");
+    expect(hass.localize?.("ui.common.on")).toBe("x:ui.common.on");
+    expect(
+      narrowHass({ states: {}, localize: "not a function" })!.localize,
+    ).toBeUndefined();
   });
 });
 

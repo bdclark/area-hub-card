@@ -1,3 +1,4 @@
+import { formatterText } from "../../shared/hass";
 import {
   AreaHubConfig,
   ConfigField,
@@ -65,7 +66,7 @@ export function formSchema(
   sensors: string[],
   alerts: string[],
   labels: ReadonlyMap<string, string> | undefined,
-  localize: ((key: string) => string) | undefined,
+  localize: ((key: string) => unknown) | undefined,
 ): FormField[] {
   const classes = (values: string[], domain: string) => ({
     select: {
@@ -75,8 +76,9 @@ export function formSchema(
       options: values.map((value) => ({
         value,
         label:
-          localize?.(`component.${domain}.entity_component.${value}.name`) ||
-          value,
+          formatterText(() =>
+            localize?.(`component.${domain}.entity_component.${value}.name`),
+          ) ?? value,
       })),
     },
   });

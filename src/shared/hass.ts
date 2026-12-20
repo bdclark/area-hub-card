@@ -38,6 +38,8 @@ export interface Hass {
    */
   formatEntityState:
     ((state: EntityState, value?: string) => unknown) | undefined;
+  /** Home Assistant's translation lookup; read results with `formatterText`. */
+  localize: ((key: string) => unknown) | undefined;
 }
 
 /** Returns undefined until Home Assistant has loaded `hass.states`. */
@@ -57,6 +59,7 @@ export function narrowHass(value: unknown): Hass | undefined {
     locale: value.locale,
     formatEntityName: fn("formatEntityName") as Hass["formatEntityName"],
     formatEntityState: fn("formatEntityState") as Hass["formatEntityState"],
+    localize: fn("localize") as Hass["localize"],
   };
 }
 
