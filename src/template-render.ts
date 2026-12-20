@@ -1,5 +1,8 @@
 import "ha-nunjucks";
 import type { renderTemplate } from "ha-nunjucks";
+import { interpretTemplateResult } from "./template-syntax";
+
+export { interpretTemplateResult };
 
 type TemplateHass = Parameters<typeof renderTemplate>[0];
 
@@ -22,6 +25,33 @@ export function isTemplateEngineReady(): boolean {
   return sharedTemplates()?.env != null;
 }
 
+type StatesByDomain = Readonly<
+  Record<string, Readonly<Record<string, unknown>>>
+>;
+
+/**
+ * The per-domain map costs O(all entities), and a card can render several
+ * templates per update. Home Assistant's websocket library copies the states
+ * object before applying any change, so one `hass.states` identity is one
+ * immutable snapshot and its map can be shared. The map is frozen so a
+ * template cannot leak edits into later renders.
+ */
+const statesByDomainCache = new WeakMap<object, StatesByDomain>();
+
+function statesByDomain(source: TemplateHass["states"]): StatesByDomain {
+  const cached = statesByDomainCache.get(source);
+  if (cached) return cached;
+  const domains: Record<string, Record<string, unknown>> = {};
+  for (const [entityId, state] of Object.entries(source)) {
+    const [domain, id] = entityId.split(".");
+    if (domain && id) (domains[domain] ??= {})[id] = state;
+  }
+  for (const entities of Object.values(domains)) Object.freeze(entities);
+  const map = Object.freeze(domains);
+  statesByDomainCache.set(source, map);
+  return map;
+}
+
 /**
  * Render CSS as text, preserving literal entities, safe strings and CSS escapes.
  * Inherit the package's helpers and loaders, but give this render its own options:
@@ -31,6 +61,7 @@ export function isTemplateEngineReady(): boolean {
 export function renderTemplateValue(
   hass: TemplateHass,
   template: string,
+  context: Readonly<Record<string, unknown>> = {},
 ): string | boolean | undefined {
   const shared = sharedTemplates();
   if (!shared?.env) return undefined;
@@ -39,18 +70,11 @@ export function renderTemplateValue(
 
   // HA helpers read the current hass from the package's shared object.
   shared.hass = hass;
-  const states: Record<string, Record<string, unknown>> = {};
-  if (template.includes("_states")) {
-    for (const [entityId, state] of Object.entries(hass.states)) {
-      const [domain, id] = entityId.split(".");
-      if (domain && id) (states[domain] ??= {})[id] = state;
-    }
-  }
-  const rendered = env.renderString(template, { hass, _states: states }).trim();
-
-  // Preserve ha-nunjucks' empty-result and boolean coercion for style validation.
-  if (["undefined", "null", "None"].includes(rendered)) return "";
-  const lower = rendered.toLowerCase();
-  if (lower === "true" || lower === "false") return lower === "true";
-  return rendered;
+  return interpretTemplateResult(
+    env.renderString(template, {
+      ...context,
+      hass,
+      _states: template.includes("_states") ? statesByDomain(hass.states) : {},
+    }),
+  );
 }

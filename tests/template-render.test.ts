@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.unmock("../src/template-render");
+vi.unmock("ha-nunjucks");
 // The real package polls for a connected HA root. These renderer tests exercise
 // its environment directly without starting a Home Assistant connection.
 vi.hoisted(() => vi.useFakeTimers());
 
 import { renderTemplate } from "ha-nunjucks";
 import {
+  interpretTemplateResult,
   isTemplateEngineReady,
   renderTemplateValue,
 } from "../src/template-render";
@@ -132,4 +134,127 @@ it("omits templates silently when the engine is absent and recovers when restore
   }
   expect(isTemplateEngineReady()).toBe(true);
   expect(renderTemplateValue(hass, "{{ 56 }}px")).toBe("56px");
+});
+
+it("interprets rendered text consistently", () => {
+  expect(interpretTemplateResult("  text \n")).toBe("text");
+  for (const empty of ["None", "null", "undefined", " None ", ""])
+    expect(interpretTemplateResult(empty)).toBe("");
+  expect(interpretTemplateResult(" True ")).toBe(true);
+  expect(interpretTemplateResult("FALSE")).toBe(false);
+  expect(interpretTemplateResult("yes")).toBe("yes");
+  expect(interpretTemplateResult("0")).toBe("0");
+  expect(interpretTemplateResult("none")).toBe("none");
+});
+
+it("exposes optional context variables without letting them replace hass", () => {
+  expect(
+    renderTemplateValue(hass, "{{ entity }}", { entity: "sensor.source" }),
+  ).toBe("sensor.source");
+  expect(
+    renderTemplateValue(hass, "{{ states(entity) }}", {
+      entity: "sensor.source",
+    }),
+  ).toBe("on");
+  expect(
+    renderTemplateValue(hass, "{{ hass.states | length }}", { hass: {} }),
+  ).toBe("1");
+  expect(renderTemplateValue(hass, "{{ entity }}")).toBe("");
+});
+
+/** Counts how many times a states object is enumerated. */
+function countedStates(states: Record<string, unknown>) {
+  const counter = { builds: 0 };
+  const proxy = new Proxy(states, {
+    ownKeys(target) {
+      counter.builds++;
+      return Reflect.ownKeys(target);
+    },
+  });
+  return { counter, proxy };
+}
+
+const withStates = (states: object) =>
+  ({ ...hass, states }) as unknown as typeof hass;
+
+describe("per-domain state map", () => {
+  const template = "{{ _states.sensor.source.state }}";
+
+  it("is built once for repeated renders of one states object", () => {
+    const { counter, proxy } = countedStates(hass.states);
+    const current = withStates(proxy);
+    expect(renderTemplateValue(current, template)).toBe("on");
+    expect(renderTemplateValue(current, `${template}!`)).toBe("on!");
+    expect(counter.builds).toBe(1);
+  });
+
+  it("sees a new state after states is replaced", () => {
+    const first = withStates({
+      "sensor.source": { state: "on", attributes: {} },
+    });
+    expect(renderTemplateValue(first, template)).toBe("on");
+    const next = withStates({
+      ...first.states,
+      "sensor.source": { state: "off", attributes: {} },
+      "sensor.added": { state: "1", attributes: {} },
+    });
+    expect(renderTemplateValue(next, template)).toBe("off");
+    expect(renderTemplateValue(next, "{{ _states.sensor.added.state }}")).toBe(
+      "1",
+    );
+    expect(renderTemplateValue(first, "{{ _states.sensor.added.state }}")).toBe(
+      "",
+    );
+  });
+
+  it("is never built for a template that does not use it", () => {
+    const { counter, proxy } = countedStates(hass.states);
+    const current = withStates(proxy);
+    expect(renderTemplateValue(current, "{{ states('sensor.source') }}")).toBe(
+      "on",
+    );
+    expect(counter.builds).toBe(0);
+  });
+
+  it("groups entities by domain and skips malformed ids", () => {
+    const current = withStates({
+      "light.a": { state: "on" },
+      "light.b": { state: "off" },
+      "sensor.c": { state: "5" },
+      broken: { state: "x" },
+      "sensor.": { state: "y" },
+    });
+    expect(
+      renderTemplateValue(
+        current,
+        "{% for domain, entities in _states %}{{ domain }}:{{ entities | length }};{% endfor %}",
+      ),
+    ).toBe("light:2;sensor:1;");
+  });
+
+  it("is shared by different hass objects holding the same states", () => {
+    const { counter, proxy } = countedStates(hass.states);
+    const a = withStates(proxy);
+    const b = { ...a, language: "de" };
+    expect(renderTemplateValue(a, template)).toBe("on");
+    expect(renderTemplateValue(b, template)).toBe("on");
+    expect(counter.builds).toBe(1);
+  });
+
+  it("cannot be changed by a template, so renders stay independent", () => {
+    const current = withStates({
+      "sensor.source": { state: "on", attributes: {} },
+    });
+    try {
+      renderTemplateValue(
+        current,
+        "{% set _ = _states.sensor.__setitem__('x', 1) %}",
+      );
+    } catch {
+      // Whether the engine rejects the call is irrelevant to the guarantee.
+    }
+    expect(renderTemplateValue(current, "{{ _states.sensor | length }}")).toBe(
+      "1",
+    );
+  });
 });

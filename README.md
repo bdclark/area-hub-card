@@ -57,6 +57,11 @@ The card uses the area's name and icon by default and shows temperature and
 humidity when readings are available. See the [configuration guide](docs/configuration.md)
 for actions, alerts, Area Controls, custom features, and styling examples.
 
+To add a compact row of indicators and chips for single entities or templates,
+such as a leak alert or the number of open windows, use the **Area Hub Status**
+feature that ships in the same file. See [Area Hub Status
+feature](docs/configuration.md#area-hub-status-feature).
+
 ## Help and contributions
 
 [Open a GitHub issue](https://github.com/bdclark/area-hub-card/issues) to report a
