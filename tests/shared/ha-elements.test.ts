@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ensureCardForm,
   ensureFeatureEditor,
-} from "../../../src/card/features/ha-feature-host";
+} from "../../src/shared/ha-elements";
 
 describe("Home Assistant feature editor loading", () => {
   it("loads the Area Card editor when the feature host registered first", async () => {

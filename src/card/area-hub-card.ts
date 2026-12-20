@@ -5,13 +5,8 @@ import { repeat } from "lit/directives/repeat.js";
 import { version } from "../../package.json";
 import { resolveAreaIdentity } from "./area-identity";
 import { alertDescription, selectAlert } from "./alert-badge";
-import {
-  AreaHubConfig,
-  isRecord,
-  parseConfig,
-  positionOf,
-  visualRows,
-} from "./config";
+import { AreaHubConfig, parseConfig, positionOf, visualRows } from "./config";
+import { isRecord } from "../shared/is-record";
 import { FeatureDiagnostics } from "./features/feature-diagnostics";
 import {
   areaControlsForHost,
@@ -20,7 +15,8 @@ import {
 import { iconActive } from "./icon-state";
 import { watchLabels } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
-import { applyStyleVars, prepareStyleVars } from "../shared/style-vars";
+import { applyStyleVars } from "../shared/style-vars";
+import { prepareCardStyleVars } from "./style-schema";
 
 declare global {
   interface Window {
@@ -273,7 +269,7 @@ export class AreaHubCard extends LitElement {
   private readonly featureDiagnostics = new FeatureDiagnostics(() =>
     this.requestUpdate(),
   );
-  private styles = prepareStyleVars();
+  private styles = prepareCardStyleVars();
   private appliedStyleVars: ReadonlyMap<string, string> = new Map();
 
   get hass(): unknown {
@@ -376,7 +372,7 @@ export class AreaHubCard extends LitElement {
     } catch (error) {
       this.config = undefined;
       this.watchFeatureSize();
-      this.styles = prepareStyleVars();
+      this.styles = prepareCardStyleVars();
       this.watchLabels();
       this.featureDiagnostics.setFeatures([]);
       this.updateStyleVars();
@@ -384,7 +380,7 @@ export class AreaHubCard extends LitElement {
       throw error;
     }
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
-    this.styles = prepareStyleVars(this.config.style_vars);
+    this.styles = prepareCardStyleVars(this.config.style_vars);
     this.watchFeatureSize();
     this.watchLabels();
     this.updateStyleVars();

@@ -1,4 +1,5 @@
-import { AreaHubConfig, isRecord } from "./config";
+import { AreaHubConfig } from "./config";
+import { isRecord } from "../shared/is-record";
 
 export type AreaIdentity =
   | { status: "pending" }

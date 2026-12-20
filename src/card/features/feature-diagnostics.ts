@@ -1,10 +1,7 @@
-import { isRecord } from "../config";
+import { ensureFeatureHost } from "../../shared/ha-elements";
+import { isRecord } from "../../shared/is-record";
 import { customFeatureTag, featureIssue } from "./feature-resolution";
-import {
-  ensureFeatureHost,
-  probeFeature,
-  rejectedFeatureIssue,
-} from "./ha-feature-host";
+import { probeFeature, rejectedFeatureIssue } from "./ha-feature-host";
 
 interface FeatureEntry {
   feature: unknown;

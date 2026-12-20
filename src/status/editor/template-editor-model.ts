@@ -1,4 +1,4 @@
-import { configValuesEqual } from "../../card/editor/editor-config";
+import { configValuesEqual } from "../../shared/config-equality";
 import {
   isCleared,
   setKey,

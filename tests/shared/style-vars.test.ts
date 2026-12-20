@@ -4,7 +4,7 @@ import { renderTemplateValue } from "../../src/shared/template-render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AreaHubCard } from "../../src/card/area-hub-card";
 import { AreaHubCardEditor } from "../../src/card/editor/area-hub-card-editor";
-import { resolveStyleVars } from "../../src/shared/style-vars";
+import { resolveCardStyleVars } from "../../src/card/style-schema";
 
 const validValues: Record<string, [string, string, string]> = {
   "--area-hub-card-primary-font-size": ["font-size", "16px", "red"],
@@ -108,7 +108,7 @@ describe("per-card styling", () => {
     for (const [key, [property, valid, invalid]] of Object.entries(
       validValues,
     )) {
-      const good = resolveStyleVars(
+      const good = resolveCardStyleVars(
         { area: "kitchen", style_vars: { [key]: valid } },
         {},
       );
@@ -116,7 +116,7 @@ describe("per-card styling", () => {
       expect(good.warnings).toEqual([]);
       expect(CSS.supports).toHaveBeenCalledWith(property, valid);
 
-      const bad = resolveStyleVars(
+      const bad = resolveCardStyleVars(
         { area: "kitchen", style_vars: { [key]: invalid } },
         {},
       );
@@ -127,7 +127,7 @@ describe("per-card styling", () => {
   });
 
   it("accepts variable references and unrelated custom properties, but skips bad entries", () => {
-    const result = resolveStyleVars(
+    const result = resolveCardStyleVars(
       {
         area: "kitchen",
         style_vars: {
@@ -154,7 +154,7 @@ describe("per-card styling", () => {
       .mockReturnValueOnce(false)
       .mockReturnValueOnce(600 as unknown as string)
       .mockReturnValueOnce(Number.POSITIVE_INFINITY as unknown as string);
-    const result = resolveStyleVars(
+    const result = resolveCardStyleVars(
       {
         area: "kitchen",
         style_vars: {

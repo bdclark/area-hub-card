@@ -1,4 +1,4 @@
-import { isRecord } from "./config";
+import { isRecord } from "../shared/is-record";
 
 type RequestStatus = "idle" | "pending" | "success" | "failed";
 const RETRY_DELAY_MS = 5000;

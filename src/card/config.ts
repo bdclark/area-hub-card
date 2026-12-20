@@ -33,8 +33,6 @@ export interface AreaHubConfig {
   [key: string]: unknown;
 }
 
-export { isRecord };
-
 export const configFields = [
   "area",
   "name",

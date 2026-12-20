@@ -1,5 +1,5 @@
-import { AreaHubConfig, isRecord } from "../card/config";
 import { isCustomPropertyName, supportsCssValue } from "./css-support";
+import { isRecord } from "./is-record";
 import { hasTemplateSyntax } from "./template-syntax";
 import { renderTemplateValue } from "./template-render";
 
@@ -17,29 +17,6 @@ export interface StyleVarSchema {
   /** Key to the warning shown when that key is set at this scope. */
   rejected?: Readonly<Record<string, string>>;
 }
-
-const cardProperties: Readonly<Record<string, string>> = {
-  "--area-hub-card-primary-font-size": "font-size",
-  "--area-hub-card-primary-font-weight": "font-weight",
-  "--area-hub-card-primary-color": "color",
-  "--area-hub-card-secondary-font-size": "font-size",
-  "--area-hub-card-secondary-font-weight": "font-weight",
-  "--area-hub-card-secondary-color": "color",
-  "--area-hub-card-icon-size": "width",
-  "--area-hub-card-icon-container-size": "width",
-  "--area-hub-card-main-row-min-height": "min-height",
-  "--area-hub-card-background": "background",
-  "--area-hub-card-border-color": "border-color",
-};
-
-export const cardStyleVarSchema: StyleVarSchema = {
-  known: Object.fromEntries(
-    Object.entries(cardProperties).map(([key, property]) => [
-      key,
-      { property },
-    ]),
-  ),
-};
 
 /** One rejected entry: where it is, and what is wrong with it. */
 export interface StyleVarProblem {
@@ -103,8 +80,8 @@ function checkedValue(
 // Prepare once per configuration, without caching mutable HA state across updates.
 // Static CSS checks are independent of state; template results still need validation.
 export function prepareStyleVars(
-  entries: Readonly<Record<string, unknown>> = {},
-  schema: StyleVarSchema = cardStyleVarSchema,
+  entries: Readonly<Record<string, unknown>>,
+  schema: StyleVarSchema,
   basePath = "style_vars",
 ): PreparedStyleVars {
   const prepared = Object.entries(entries).map(
@@ -163,13 +140,6 @@ export function prepareStyleVars(
       return { values, warnings, problems };
     },
   };
-}
-
-export function resolveStyleVars(
-  config: AreaHubConfig,
-  hass: unknown,
-): ResolvedStyleVars {
-  return prepareStyleVars(config.style_vars).resolve(hass);
 }
 
 export function applyStyleVars(

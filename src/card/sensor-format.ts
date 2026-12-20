@@ -1,4 +1,4 @@
-import { isRecord } from "./config";
+import { isRecord } from "../shared/is-record";
 
 type NumberLocale = string | string[] | undefined;
 

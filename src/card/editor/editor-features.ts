@@ -1,4 +1,4 @@
-import { isRecord } from "../config";
+import { isRecord } from "../../shared/is-record";
 
 // Home Assistant requires objects with string types and uses their identity for
 // list operations. Display-only placeholders keep every original index reachable.

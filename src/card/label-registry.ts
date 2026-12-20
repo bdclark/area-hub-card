@@ -1,4 +1,4 @@
-import { isRecord } from "./config";
+import { isRecord } from "../shared/is-record";
 
 function createLabelWatcher(
   hass: unknown,

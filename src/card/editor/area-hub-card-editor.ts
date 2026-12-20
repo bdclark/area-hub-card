@@ -5,25 +5,22 @@ import {
   validateConfigField,
   TapAction,
 } from "../config";
-import {
-  ensureCardForm,
-  ensureFeatureEditor,
-} from "../features/ha-feature-host";
+import { ensureCardForm, ensureFeatureEditor } from "../../shared/ha-elements";
 import { FeatureDiagnostics } from "../features/feature-diagnostics";
 import { EditorFeatures } from "./editor-features";
+import { configValuesEqual } from "../../shared/config-equality";
 import {
   EditorConfig,
-  configValuesEqual,
   mergeEditorChange,
   readEditorConfig,
 } from "./editor-config";
 import { alertClassSuggestions } from "../alert-badge";
 import { areaEntities, sensorClassSuggestions } from "../area-entities";
-import { isRecord } from "../config";
+import { isRecord } from "../../shared/is-record";
 import { iconReferenceWarnings } from "../icon-state";
 import { watchLabels } from "../label-registry";
 import { NumericClassRegistry } from "../numeric-class-registry";
-import { prepareStyleVars } from "../../shared/style-vars";
+import { prepareCardStyleVars } from "../style-schema";
 
 import {
   computeFormHelper,
@@ -144,7 +141,7 @@ export class AreaHubCardEditor extends LitElement {
     const echoed = configValuesEqual(value, this.editorConfig?.saved);
     this.editorConfig = readEditorConfig(value);
     this.config = this.editorConfig.controls;
-    this.styles = prepareStyleVars(this.config.style_vars);
+    this.styles = prepareCardStyleVars(this.config.style_vars);
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
     if (!echoed) {
       this.draftSource = undefined;
@@ -164,7 +161,7 @@ export class AreaHubCardEditor extends LitElement {
     if (configValuesEqual(saved, this.editorConfig.saved)) return;
     this.editorConfig = readEditorConfig(saved);
     this.config = this.editorConfig.controls;
-    this.styles = prepareStyleVars(this.config.style_vars);
+    this.styles = prepareCardStyleVars(this.config.style_vars);
     this.featureDiagnostics.setFeatures(this.config.features ?? []);
     this.watchLabels();
     this.dispatchEvent(
@@ -177,7 +174,7 @@ export class AreaHubCardEditor extends LitElement {
     this.requestUpdate();
   }
 
-  private styles = prepareStyleVars();
+  private styles = prepareCardStyleVars();
 
   private displayedData: Record<string, unknown> = {};
   private displayedSchema: FormField[] = [];

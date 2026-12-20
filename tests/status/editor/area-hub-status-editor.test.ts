@@ -9,17 +9,14 @@ import {
   vi,
 } from "vitest";
 import type { AreaHubStatusEditor } from "../../../src/status/editor/area-hub-status-editor";
-import { ensureCardForm } from "../../../src/card/features/ha-feature-host";
+import { ensureCardForm } from "../../../src/shared/ha-elements";
 import { renderTemplateValue } from "../../../src/shared/template-render";
 import { makeHass, stateObject } from "../hass-fixture";
 
-vi.mock(
-  import("../../../src/card/features/ha-feature-host"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    ensureCardForm: vi.fn(async () => {}),
-  }),
-);
+vi.mock(import("../../../src/shared/ha-elements"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ensureCardForm: vi.fn(async () => {}),
+}));
 
 beforeAll(async () => {
   await import("../../../src/status/editor/area-hub-status-editor");

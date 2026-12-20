@@ -4,16 +4,13 @@ import { AreaHubCardEditor } from "../../../src/card/editor/area-hub-card-editor
 import {
   ensureCardForm,
   ensureFeatureEditor,
-} from "../../../src/card/features/ha-feature-host";
+} from "../../../src/shared/ha-elements";
 
-vi.mock(
-  import("../../../src/card/features/ha-feature-host"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    ensureCardForm: vi.fn(async () => {}),
-    ensureFeatureEditor: vi.fn(async () => {}),
-  }),
-);
+vi.mock(import("../../../src/shared/ha-elements"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ensureCardForm: vi.fn(async () => {}),
+  ensureFeatureEditor: vi.fn(async () => {}),
+}));
 function deferred() {
   let resolve!: () => void;
   let reject!: (reason: unknown) => void;

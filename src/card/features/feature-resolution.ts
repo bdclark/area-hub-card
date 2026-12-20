@@ -1,4 +1,4 @@
-import { isRecord } from "../config";
+import { isRecord } from "../../shared/is-record";
 
 export function customFeatureTag(feature: unknown): string | undefined {
   if (!isRecord(feature) || typeof feature.type !== "string") return;

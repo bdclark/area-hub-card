@@ -13,7 +13,7 @@ import {
   isTemplateEngineReady,
   renderTemplateValue,
 } from "../../src/shared/template-render";
-import { resolveStyleVars } from "../../src/shared/style-vars";
+import { resolveCardStyleVars } from "../../src/card/style-schema";
 
 const hass = {
   states: {
@@ -29,7 +29,7 @@ afterAll(() => {
 it("preserves CSS escapes that the real package HTML-escapes", () => {
   const template = String.raw`{{ '"\\e001"' }}`;
   expect(renderTemplate(hass, template)).toBe("&quot;&#92;e001&quot;");
-  const result = resolveStyleVars(
+  const result = resolveCardStyleVars(
     { area: "kitchen", style_vars: { "--glyph": template } },
     hass,
   );
@@ -51,7 +51,7 @@ it.each([
   ['{% set font = "Roboto" %}{{ font }}', "Roboto"],
   [String.raw`{{ 'a & b <c> "d"' }}`, 'a & b <c> "d"'],
 ])("preserves CSS text when rendering %s", (template, expected) => {
-  const result = resolveStyleVars(
+  const result = resolveCardStyleVars(
     { area: "kitchen", style_vars: { "--text": template } },
     hass,
   );
@@ -60,7 +60,7 @@ it.each([
 });
 
 it("validates expression-generated background quotes as CSS", () => {
-  const result = resolveStyleVars(
+  const result = resolveCardStyleVars(
     {
       area: "kitchen",
       style_vars: {
@@ -120,7 +120,7 @@ it("omits templates silently when the engine is absent and recovers when restore
   vi.stubGlobal("haNunjucks", undefined);
   try {
     expect(isTemplateEngineReady()).toBe(false);
-    const result = resolveStyleVars(
+    const result = resolveCardStyleVars(
       {
         area: "kitchen",
         style_vars: { "--text": "{{ 56 }}px", "--static": "12px" },

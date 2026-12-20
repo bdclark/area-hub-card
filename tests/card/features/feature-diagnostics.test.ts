@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeatureDiagnostics } from "../../../src/card/features/feature-diagnostics";
-import { ensureFeatureHost } from "../../../src/card/features/ha-feature-host";
+import { ensureFeatureHost } from "../../../src/shared/ha-elements";
 import { registerNativeFeatures } from "./ha-feature-stubs";
 
-vi.mock(
-  import("../../../src/card/features/ha-feature-host"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    ensureFeatureHost: vi.fn(async () => {}),
-  }),
-);
+vi.mock(import("../../../src/shared/ha-elements"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ensureFeatureHost: vi.fn(async () => {}),
+}));
 registerNativeFeatures();
 beforeEach(() => {
   vi.useFakeTimers();

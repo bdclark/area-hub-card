@@ -1,5 +1,6 @@
 import { areaEntities, AreaEntity } from "./area-entities";
-import { AreaHubConfig, isRecord } from "./config";
+import { AreaHubConfig } from "./config";
+import { isRecord } from "../shared/is-record";
 import { formatSensorValue } from "./sensor-format";
 
 const NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;

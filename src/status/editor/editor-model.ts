@@ -1,4 +1,4 @@
-import { configValuesEqual } from "../../card/editor/editor-config";
+import { configValuesEqual } from "../../shared/config-equality";
 import { isValidEntityId } from "../../shared/entity-id";
 import { isRecord } from "../../shared/is-record";
 import { isTemplateEngineReady } from "../../shared/template-render";

@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
-import { configValuesEqual } from "../../card/editor/editor-config";
-import { ensureCardForm } from "../../card/features/ha-feature-host";
+import { configValuesEqual } from "../../shared/config-equality";
+import { ensureCardForm } from "../../shared/ha-elements";
 import { isRecord } from "../../shared/is-record";
 import {
   type FeatureObject,
