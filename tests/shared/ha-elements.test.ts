@@ -4,7 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ensureCardForm,
   ensureFeatureEditor,
+  ensureFeatureHost,
 } from "../../src/shared/ha-elements";
+
+/** Hide the named elements from the registry for one test. */
+function hideElements(...names: string[]) {
+  const get = customElements.get.bind(customElements);
+  return vi
+    .spyOn(customElements, "get")
+    .mockImplementation((name) =>
+      names.includes(name) ? undefined : get(name),
+    );
+}
 
 describe("Home Assistant feature editor loading", () => {
   it("loads the Area Card editor when the feature host registered first", async () => {
@@ -97,6 +108,68 @@ describe("Home Assistant feature editor loading", () => {
       );
     } finally {
       lookup.mockRestore();
+    }
+  });
+
+  it("reports a missing native editor loader for the feature editor too", async () => {
+    const get = customElements.get.bind(customElements);
+    const withoutEditor = class extends HTMLElement {};
+    const lookup = vi
+      .spyOn(customElements, "get")
+      .mockImplementation((name) =>
+        name === "hui-card-features-editor"
+          ? undefined
+          : name === "hui-area-card"
+            ? withoutEditor
+            : get(name),
+      );
+    try {
+      await expect(ensureFeatureEditor()).rejects.toThrow(
+        "Area Card editor is unavailable",
+      );
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+});
+
+describe("Home Assistant feature host loading", () => {
+  it("returns without loading anything once the feature host is defined", async () => {
+    if (!customElements.get("hui-card-features"))
+      customElements.define("hui-card-features", class extends HTMLElement {});
+    const loadCardHelpers = vi.fn();
+    vi.stubGlobal("loadCardHelpers", loadCardHelpers);
+    try {
+      await ensureFeatureHost();
+      expect(loadCardHelpers).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reports missing card helpers and retries the load on the next call", async () => {
+    for (const tag of ["hui-area-card", "hui-card-features"])
+      if (!customElements.get(tag))
+        customElements.define(tag, class extends HTMLElement {});
+    // A fresh module, so no earlier successful load is remembered.
+    vi.resetModules();
+    const { ensureFeatureHost: ensureFresh } =
+      await import("../../src/shared/ha-elements");
+    const lookup = hideElements("hui-area-card", "hui-card-features");
+    const createCardElement = vi.fn(() => document.createElement("div"));
+    try {
+      await expect(ensureFresh()).rejects.toThrow(
+        "card helpers are unavailable",
+      );
+      vi.stubGlobal(
+        "loadCardHelpers",
+        vi.fn(async () => ({ createCardElement })),
+      );
+      await ensureFresh();
+      expect(createCardElement).toHaveBeenCalledOnce();
+    } finally {
+      lookup.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });

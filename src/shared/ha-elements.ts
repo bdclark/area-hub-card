@@ -36,14 +36,7 @@ async function ensureAreaCard(): Promise<void> {
   await areaLoad;
 }
 
-export async function ensureFeatureHost(): Promise<void> {
-  if (customElements.get("hui-card-features")) return;
-  await ensureAreaCard();
-  await customElements.whenDefined("hui-card-features");
-}
-
-export async function ensureFeatureEditor(): Promise<void> {
-  if (customElements.get("hui-card-features-editor")) return;
+async function loadAreaCardEditor(): Promise<void> {
   await ensureAreaCard();
   const areaClass = customElements.get("hui-area-card") as
     AreaCardConstructor | undefined;
@@ -51,17 +44,25 @@ export async function ensureFeatureEditor(): Promise<void> {
     throw new Error("Home Assistant Area Card editor is unavailable");
   }
   await areaClass.getConfigElement();
-  await customElements.whenDefined("hui-card-features-editor");
 }
 
-export async function ensureCardForm(): Promise<void> {
-  if (customElements.get("ha-form")) return;
-  await ensureAreaCard();
-  const areaClass = customElements.get("hui-area-card") as
-    AreaCardConstructor | undefined;
-  if (!areaClass?.getConfigElement) {
-    throw new Error("Home Assistant Area Card editor is unavailable");
-  }
-  await areaClass.getConfigElement();
-  await customElements.whenDefined("ha-form");
+async function ensureDefined(
+  tag: string,
+  load: () => Promise<void>,
+): Promise<void> {
+  if (customElements.get(tag)) return;
+  await load();
+  await customElements.whenDefined(tag);
+}
+
+export function ensureFeatureHost(): Promise<void> {
+  return ensureDefined("hui-card-features", ensureAreaCard);
+}
+
+export function ensureFeatureEditor(): Promise<void> {
+  return ensureDefined("hui-card-features-editor", loadAreaCardEditor);
+}
+
+export function ensureCardForm(): Promise<void> {
+  return ensureDefined("ha-form", loadAreaCardEditor);
 }
