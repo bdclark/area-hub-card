@@ -136,3 +136,52 @@ export function watchLabels(
     }
   };
 }
+
+/**
+ * One element's view of the label registry. It subscribes through the
+ * connection of the `hass` it is given and restarts only when that connection
+ * changes, so ordinary `hass` updates keep the current subscription.
+ */
+export class LabelSubscription {
+  private connection: unknown;
+  private stopWatching: (() => void) | undefined;
+  private current: ReadonlyMap<string, string> | undefined;
+  private ids: ReadonlySet<string> | undefined;
+
+  constructor(private readonly changed: () => void) {}
+
+  /** Label names by ID, or undefined until loaded or when unavailable. */
+  get labels(): ReadonlyMap<string, string> | undefined {
+    return this.current;
+  }
+
+  get labelIds(): ReadonlySet<string> | undefined {
+    return this.ids;
+  }
+
+  /** Watch through `hass.connection`, or stop watching with undefined. */
+  update(hass: unknown): void {
+    const connection = isRecord(hass) ? hass.connection : undefined;
+    if (connection === this.connection) return;
+    this.stop();
+    this.connection = connection;
+    // Labels from another connection may not apply. Clearing them needs no
+    // render of its own: the caller is already updating for the new hass or
+    // configuration.
+    this.current = undefined;
+    this.ids = undefined;
+    if (!connection) return;
+    this.stopWatching = watchLabels(hass, (labels) => {
+      this.current = labels;
+      this.ids = labels ? new Set(labels.keys()) : undefined;
+      this.changed();
+    });
+  }
+
+  /** Stop watching; labels already loaded stay until the next update. */
+  stop(): void {
+    this.stopWatching?.();
+    this.stopWatching = undefined;
+    this.connection = undefined;
+  }
+}

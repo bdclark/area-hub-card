@@ -14,7 +14,7 @@ import {
   inspectFeatureHost,
 } from "./features/ha-feature-host";
 import { iconActive } from "./icon-state";
-import { watchLabels } from "./label-registry";
+import { LabelSubscription } from "./label-registry";
 import { sensorSummary } from "./sensor-summary";
 import { applyStyleVars } from "../shared/style-vars";
 import { prepareCardStyleVars } from "./style-schema";
@@ -259,9 +259,9 @@ export class AreaHubCard extends LitElement {
 
   private config: AreaHubConfig | undefined;
   private _hass: unknown;
-  private labelIds: ReadonlySet<string> | undefined;
-  private labelConnection: unknown;
-  private stopLabels: (() => void) | undefined;
+  private readonly labelSubscription = new LabelSubscription(() =>
+    this.requestUpdate(),
+  );
   private featureGeneration = 0;
   private featureLayoutVersion = 0;
   private controlSizingKey = "";
@@ -304,9 +304,7 @@ export class AreaHubCard extends LitElement {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.featureDiagnostics.disconnect();
-    this.stopLabels?.();
-    this.stopLabels = undefined;
-    this.labelConnection = undefined;
+    this.labelSubscription.stop();
     super.disconnectedCallback();
   }
 
@@ -341,18 +339,7 @@ export class AreaHubCard extends LitElement {
       this.config &&
       (this.config.icon_state_source ?? "area_lighting") === "area_lighting" &&
       !!this.config.light_switch_label;
-    const connection =
-      needed && isRecord(this.hass) ? this.hass.connection : undefined;
-    if (connection === this.labelConnection) return;
-    this.stopLabels?.();
-    this.stopLabels = undefined;
-    this.labelConnection = connection;
-    this.labelIds = undefined;
-    if (!connection) return;
-    this.stopLabels = watchLabels(this.hass, (labels) => {
-      this.labelIds = labels ? new Set(labels.keys()) : undefined;
-      this.requestUpdate();
-    });
+    this.labelSubscription.update(needed ? this.hass : undefined);
   }
 
   static async getConfigElement(): Promise<HTMLElement> {
@@ -513,7 +500,12 @@ export class AreaHubCard extends LitElement {
         ])
       : "";
     const secondary = sensorSummary(config, hass, eligible);
-    const active = iconActive(config, hass, this.labelIds, eligible);
+    const active = iconActive(
+      config,
+      hass,
+      this.labelSubscription.labelIds,
+      eligible,
+    );
     const alert = selectAlert(config, hass, eligible);
     const description = alert
       ? alertDescription(config, hass, alert)

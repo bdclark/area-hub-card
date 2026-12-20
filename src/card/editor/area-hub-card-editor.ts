@@ -19,7 +19,7 @@ import { areaEntities, sensorClassSuggestions } from "../area-entities";
 import { narrowHass } from "../../shared/hass";
 import { isRecord } from "../../shared/is-record";
 import { iconReferenceWarnings } from "../icon-state";
-import { watchLabels } from "../label-registry";
+import { LabelSubscription } from "../label-registry";
 import { NumericClassRegistry } from "./numeric-class-registry";
 import { prepareCardStyleVars } from "../style-schema";
 
@@ -69,9 +69,9 @@ export class AreaHubCardEditor extends LitElement {
   private draftActions: Partial<
     Record<"tap_action" | "icon_tap_action", TapAction>
   > = {};
-  private labels: ReadonlyMap<string, string> | undefined;
-  private labelConnection: unknown;
-  private stopLabels: (() => void) | undefined;
+  private readonly labelSubscription = new LabelSubscription(() =>
+    this.requestUpdate(),
+  );
 
   get hass(): unknown {
     return this._hass;
@@ -112,9 +112,7 @@ export class AreaHubCardEditor extends LitElement {
     this.editorLoadGeneration++;
     this.numericRegistry.disconnect();
     this.featureDiagnostics.disconnect();
-    this.stopLabels?.();
-    this.stopLabels = undefined;
-    this.labelConnection = undefined;
+    this.labelSubscription.stop();
     super.disconnectedCallback();
   }
 
@@ -124,18 +122,7 @@ export class AreaHubCardEditor extends LitElement {
       this.config &&
       (this.draftSource ?? this.config.icon_state_source ?? "area_lighting") ===
         "area_lighting";
-    const connection =
-      needed && isRecord(this.hass) ? this.hass.connection : undefined;
-    if (connection === this.labelConnection) return;
-    this.stopLabels?.();
-    this.stopLabels = undefined;
-    this.labelConnection = connection;
-    this.labels = undefined;
-    if (!connection) return;
-    this.stopLabels = watchLabels(this.hass, (labels) => {
-      this.labels = labels;
-      this.requestUpdate();
-    });
+    this.labelSubscription.update(needed ? this.hass : undefined);
   }
 
   setConfig(value: unknown): void {
@@ -342,7 +329,7 @@ export class AreaHubCardEditor extends LitElement {
       ]),
       suggestions,
       alertSuggestions,
-      this.labels,
+      this.labelSubscription.labels,
       localize,
     );
     this.displayedData = data;
@@ -376,7 +363,7 @@ export class AreaHubCardEditor extends LitElement {
           @value-changed=${this.onFormChanged}
         ></ha-form>
       </div>
-      ${iconReferenceWarnings(this.config, hass, this.labels ? new Set(this.labels.keys()) : undefined).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
+      ${iconReferenceWarnings(this.config, hass, this.labelSubscription.labelIds).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${this.styles.resolve(this.hass).warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${issues.map((issue, index) =>
         issue
