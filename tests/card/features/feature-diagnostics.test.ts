@@ -18,6 +18,21 @@ afterEach(() => {
 });
 
 describe("shared feature diagnostics", () => {
+  it("requests a render when reattaching resolves entries again", async () => {
+    customElements.define("diagnostics-reattach", class extends HTMLElement {});
+    const changed = vi.fn();
+    const diagnostics = new FeatureDiagnostics(changed);
+    diagnostics.setFeatures([{ type: "custom:diagnostics-reattach" }]);
+    diagnostics.connect();
+    diagnostics.disconnect();
+    changed.mockClear();
+    diagnostics.setFeatures([{ type: "custom:diagnostics-reattach" }]);
+    diagnostics.connect();
+    expect(diagnostics.pending(0)).toBe(false);
+    expect(changed).toHaveBeenCalled();
+    diagnostics.disconnect();
+  });
+
   it("keeps a resource's deadline through nested edits and validates its latest configuration after late registration", async () => {
     const changed = vi.fn();
     const diagnostics = new FeatureDiagnostics(changed);

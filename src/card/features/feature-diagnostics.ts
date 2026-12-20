@@ -29,6 +29,9 @@ export class FeatureDiagnostics {
     this.generation++;
     this.ready = !!customElements.get("hui-card-features");
     this.entries.forEach((entry, index) => this.resolve(entry, index));
+    // A reattached host (Masonry moves cards between columns) may have rendered
+    // from the discarded entries; resolving can change what they show.
+    this.changed();
     this.load();
   }
 
