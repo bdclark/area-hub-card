@@ -1,5 +1,8 @@
 import { AreaHubCardEditor } from "../../../src/card/editor/area-hub-card-editor";
-import { FormField } from "../../../src/card/editor/editor-form";
+import {
+  FormField,
+  FormSchemaEntry,
+} from "../../../src/card/editor/editor-form";
 
 export function form(editor: AreaHubCardEditor) {
   const element = editor.shadowRoot?.querySelector("ha-form") as HTMLElement & {
@@ -23,6 +26,15 @@ export function change(
     }),
   );
 }
+export function forms(editor: AreaHubCardEditor) {
+  return [
+    ...(editor.shadowRoot?.querySelectorAll("ha-form") ?? []),
+  ] as (HTMLElement & { schema: FormSchemaEntry[] })[];
+}
+/** Finds a field in any form, including those nested in expandable groups. */
 export function field(editor: AreaHubCardEditor, name: string) {
-  return form(editor).schema.find((item) => item.name === name);
+  return forms(editor)
+    .flatMap((element) => element.schema)
+    .flatMap((entry) => ("type" in entry ? entry.schema : [entry]))
+    .find((item) => item.name === name);
 }

@@ -12,6 +12,59 @@ export interface FormField {
   selector: Record<string, unknown>;
 }
 
+export interface FormGroup {
+  type: "expandable";
+  name: string;
+  title: string;
+  icon: string;
+  // Keeps the grouped fields at the top level of the form data, so saved
+  // configuration keys are unchanged.
+  flatten: true;
+  schema: FormField[];
+}
+
+export type FormSchemaEntry = FormField | FormGroup;
+
+const interactionFields: ReadonlySet<string> = new Set([
+  "tap_action",
+  "icon_tap_action",
+]);
+
+export interface FormLayout {
+  /** Ungrouped fields followed by the Interactions group, when it has fields. */
+  main: FormSchemaEntry[];
+  /** Fields rendered in the Features section above the feature list. */
+  features: FormField[];
+}
+
+export function formLayout(fields: readonly FormField[]): FormLayout {
+  const interactions = fields.filter((field) =>
+    interactionFields.has(field.name),
+  );
+  return {
+    main: [
+      ...fields.filter(
+        (field) =>
+          !interactionFields.has(field.name) &&
+          field.name !== "features_position",
+      ),
+      ...(interactions.length
+        ? [
+            {
+              type: "expandable" as const,
+              name: "interactions",
+              title: "Interactions",
+              icon: "mdi:gesture-tap",
+              flatten: true as const,
+              schema: interactions,
+            },
+          ]
+        : []),
+    ],
+    features: fields.filter((field) => field.name === "features_position"),
+  };
+}
+
 export const formLabels: Readonly<Record<string, string>> = {
   area: "Area",
   name: "Name",

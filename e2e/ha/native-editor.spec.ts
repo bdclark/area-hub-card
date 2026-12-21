@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { test, resetEditor } from "./test-session.ts";
 import { readSession } from "../../dev/ha/session.ts";
-import { openCardEditor, saveName } from "./editor.ts";
+import { expandFeatures, openCardEditor, saveName } from "./editor.ts";
 
 test("boots real HA and round-trips through the native feature editor", async ({
   page,
@@ -52,7 +52,8 @@ test("boots real HA and round-trips through the native feature editor", async ({
     ).toBeVisible();
     phase = "return from native feature editor";
     await page.getByRole("button", { name: "Back", exact: true }).click();
-    await expect(editor.locator("hui-card-features-editor")).toBeVisible();
+    // Home Assistant recreates the editor, so the panel is collapsed again.
+    await expandFeatures(editor);
     phase = "save card changes";
     await saveName(page, "Edited kitchen");
     phase = "finish dashboard editing";

@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AreaHubCard } from "../../../src/card/area-hub-card";
 import { AreaHubCardEditor } from "../../../src/card/editor/area-hub-card-editor";
-import { change, field, form } from "./editor-form-helper";
+import { change, field, form, forms } from "./editor-form-helper";
 
 import { registerNativeFeatures } from "../features/ha-feature-stubs";
 
@@ -27,7 +27,65 @@ async function make(config: Record<string, unknown>, hass?: unknown) {
   return { editor, events };
 }
 
+async function featureEditorReady(editor: AreaHubCardEditor) {
+  await new Promise((resolve) => setTimeout(resolve));
+  await editor.updateComplete;
+}
+
 describe("Home Assistant form editor", () => {
+  it("renders Interactions as a group and Features as a panel around the feature list", async () => {
+    const { editor, events } = await make({ area: "kitchen" });
+    await featureEditorReady(editor);
+    const panel = editor.shadowRoot!.querySelector("ha-expansion-panel")!;
+    expect(panel.getAttribute("header")).toBe("Features");
+    expect(panel.querySelector("hui-card-features-editor")).not.toBeNull();
+    expect(panel.querySelector("ha-icon")?.getAttribute("icon")).toBe(
+      "mdi:list-box",
+    );
+    expect(forms(editor)[0]!.schema.at(-1)).toMatchObject({
+      type: "expandable",
+      title: "Interactions",
+    });
+    const featuresForm = panel.querySelector("ha-form") as HTMLElement & {
+      data: Record<string, unknown>;
+    };
+    featuresForm.dispatchEvent(
+      new CustomEvent("value-changed", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          value: { ...featuresForm.data, features_position: "inline" },
+        },
+      }),
+    );
+    expect(events).toEqual([{ area: "kitchen", features_position: "inline" }]);
+  });
+
+  it("starts with Features collapsed, keeps its state across re-renders and ignores nested panel events", async () => {
+    const { editor } = await make({ area: "kitchen" });
+    await featureEditorReady(editor);
+    const panel = () => editor.shadowRoot!.querySelector("ha-expansion-panel")!;
+    expect((panel() as HTMLElement & { expanded: boolean }).expanded).toBe(
+      false,
+    );
+    panel().dispatchEvent(
+      new CustomEvent("expanded-changed", { detail: { expanded: true } }),
+    );
+    panel()
+      .querySelector("hui-card-features-editor")!
+      .dispatchEvent(
+        new CustomEvent("expanded-changed", {
+          bubbles: true,
+          detail: { expanded: false },
+        }),
+      );
+    editor.setConfig({ area: "kitchen", name: "Kitchen" });
+    await editor.updateComplete;
+    expect((panel() as HTMLElement & { expanded: boolean }).expanded).toBe(
+      true,
+    );
+  });
+
   it("uses HA form selectors and leaves displayed defaults out of saved YAML", async () => {
     const { editor, events } = await make({ area: "kitchen" });
     expect(

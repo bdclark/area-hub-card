@@ -27,6 +27,7 @@ import {
   computeFormHelper,
   computeFormLabel,
   formData,
+  formLayout,
   formSchema,
   FormField,
 } from "./editor-form";
@@ -42,6 +43,15 @@ export class AreaHubCardEditor extends LitElement {
       display: grid;
       gap: 16px;
       margin-bottom: 20px;
+    }
+    ha-expansion-panel {
+      display: block;
+      margin-bottom: 16px;
+    }
+    .panel-content {
+      display: grid;
+      gap: 16px;
+      padding: 8px 0 16px;
     }
     .error {
       color: var(--error-color, #db4437);
@@ -162,6 +172,7 @@ export class AreaHubCardEditor extends LitElement {
   private displayedData: Record<string, unknown> = {};
   private displayedSchema: FormField[] = [];
   private displayedSchemaKey = "";
+  private featuresExpanded = false;
 
   private onFormChanged(event: CustomEvent<{ value: unknown }>): void {
     event.stopPropagation();
@@ -276,6 +287,33 @@ export class AreaHubCardEditor extends LitElement {
     });
   }
 
+  private onFeaturesExpanded(event: CustomEvent<{ expanded?: boolean }>): void {
+    // Nested panels inside the feature editor emit the same event.
+    if (event.target !== event.currentTarget) return;
+    event.stopPropagation();
+    this.featuresExpanded = event.detail.expanded === true;
+  }
+
+  private renderFeatureEditor() {
+    if (!this.config) return nothing;
+    return html`${
+      this.editorError
+        ? html`<div class="error">${this.editorError}</div>`
+        : this.editorReady
+          ? html`<hui-card-features-editor
+              .hass=${this.hass}
+              .context=${{
+                area_id: this.config.area,
+                exclude_entities: this.config.exclude_entities ?? [],
+              }}
+              .features=${this.editorFeatures.features}
+              @features-changed=${this.onFeaturesChanged}
+              @edit-detail-element=${this.onEditDetail}
+            ></hui-card-features-editor>`
+          : html`<div>Loading feature editor…</div>`
+    }`;
+  }
+
   protected override render() {
     if (!this.config) return nothing;
     const hass = narrowHass(this.hass);
@@ -322,6 +360,7 @@ export class AreaHubCardEditor extends LitElement {
       this.displayedSchema = schema;
       this.displayedSchemaKey = schemaKey;
     }
+    const layout = formLayout(this.displayedSchema);
     const features = this.config.features ?? [];
     const issues = features.map((_feature, index) =>
       this.featureDiagnostics.issue(index),
@@ -341,12 +380,35 @@ export class AreaHubCardEditor extends LitElement {
         <ha-form
           .hass=${this.hass}
           .data=${data}
-          .schema=${this.displayedSchema}
+          .schema=${layout.main}
           .computeLabel=${computeFormLabel}
           .computeHelper=${computeFormHelper}
           @value-changed=${this.onFormChanged}
         ></ha-form>
       </div>
+      <ha-expansion-panel
+        outlined
+        header="Features"
+        .expanded=${this.featuresExpanded}
+        @expanded-changed=${this.onFeaturesExpanded}
+      >
+        <ha-icon slot="leading-icon" icon="mdi:list-box"></ha-icon>
+        <div class="panel-content">
+          ${
+            layout.features.length
+              ? html`<ha-form
+                  .hass=${this.hass}
+                  .data=${data}
+                  .schema=${layout.features}
+                  .computeLabel=${computeFormLabel}
+                  .computeHelper=${computeFormHelper}
+                  @value-changed=${this.onFormChanged}
+                ></ha-form>`
+              : nothing
+          }
+          ${this.renderFeatureEditor()}
+        </div>
+      </ha-expansion-panel>
       ${iconReferenceWarnings(this.config, hass, this.labelSubscription.labelIds).map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${this.styles.resolve(this.hass).warnings.map((warning) => html`<div class="error" role="alert">${warning}</div>`)}
       ${issues.map((issue, index) =>
@@ -356,22 +418,6 @@ export class AreaHubCardEditor extends LitElement {
             </div>`
           : nothing,
       )}
-      ${
-        this.editorError
-          ? html`<div class="error">${this.editorError}</div>`
-          : this.editorReady
-            ? html`<hui-card-features-editor
-                .hass=${this.hass}
-                .context=${{
-                  area_id: this.config.area,
-                  exclude_entities: this.config.exclude_entities ?? [],
-                }}
-                .features=${this.editorFeatures.features}
-                @features-changed=${this.onFeaturesChanged}
-                @edit-detail-element=${this.onEditDetail}
-              ></hui-card-features-editor>`
-            : html`<div>Loading feature editor…</div>`
-      }
     `;
   }
 }

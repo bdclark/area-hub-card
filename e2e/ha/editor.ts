@@ -1,4 +1,13 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** Opens the card editor's Features panel, which starts collapsed. */
+export async function expandFeatures(editor: Locator) {
+  const features = editor.locator("hui-card-features-editor");
+  await features.waitFor({ state: "attached" });
+  if (!(await features.isVisible()))
+    await editor.getByText("Features", { exact: true }).first().click();
+  await expect(features).toBeVisible();
+}
 
 export async function openCardEditor(page: Page) {
   const card = page.locator("area-hub-card");
@@ -7,7 +16,7 @@ export async function openCardEditor(page: Page) {
   await editable.locator("ha-icon-button").click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const editor = page.locator("area-hub-card-editor");
-  await expect(editor.locator("hui-card-features-editor")).toBeVisible();
+  await expandFeatures(editor);
   return editor;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { formSchema } from "../../../src/card/editor/editor-form";
+import { formLayout, formSchema } from "../../../src/card/editor/editor-form";
 
 function classOptions(
   field: "sensor_classes" | "alert_classes",
@@ -51,5 +51,61 @@ describe("class option labels", () => {
         { value: "temperature", label: "temperature" },
         { value: "custom", label: "custom" },
       ]);
+  });
+});
+
+describe("form layout", () => {
+  const fields = formSchema(
+    { area: "kitchen" },
+    new Set(),
+    [],
+    [],
+    undefined,
+    undefined,
+  );
+  const names = (entries: { name: string }[]) =>
+    entries.map((entry) => entry.name);
+
+  it("groups tap actions into a flattened Interactions section", () => {
+    const { main } = formLayout(fields);
+    const group = main.at(-1);
+    expect(group).toMatchObject({
+      type: "expandable",
+      title: "Interactions",
+      icon: "mdi:gesture-tap",
+      flatten: true,
+    });
+    expect(names((group as { schema: { name: string }[] }).schema)).toEqual([
+      "tap_action",
+      "icon_tap_action",
+    ]);
+    expect(names(main.slice(0, -1))).not.toContain("tap_action");
+  });
+
+  it("moves features position out of the main form, keeping other order", () => {
+    const { main, features } = formLayout(fields);
+    expect(names(features)).toEqual(["features_position"]);
+    expect(names(main)).not.toContain("features_position");
+    expect(names(main).slice(0, 3)).toEqual(["area", "name", "icon"]);
+  });
+
+  it("omits the Interactions group when none of its fields are available", () => {
+    const { main } = formLayout(
+      fields.filter((f) => !["tap_action", "icon_tap_action"].includes(f.name)),
+    );
+    expect(main.some((entry) => "type" in entry)).toBe(false);
+  });
+
+  it("keeps the group with only the available interaction field", () => {
+    const { main } = formLayout(fields.filter((f) => f.name !== "tap_action"));
+    expect(
+      names((main.at(-1) as { schema: { name: string }[] }).schema),
+    ).toEqual(["icon_tap_action"]);
+  });
+
+  it("leaves features empty when features position is unavailable", () => {
+    expect(
+      formLayout(fields.filter((f) => f.name !== "features_position")).features,
+    ).toEqual([]);
   });
 });

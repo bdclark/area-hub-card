@@ -57,10 +57,13 @@ async function openEditorFor(page: Page, cardTag: string, editorTag: string) {
 }
 
 async function pickerOptions(page: Page, editor: Locator) {
-  // Home Assistant's own card editors keep features in a collapsed panel.
-  const panel = editor.getByText("Features", { exact: true });
-  if (await panel.count()) await panel.first().click();
+  // Home Assistant's own card editors keep features in a collapsed panel,
+  // while this card's editor opens it.
   const features = editor.locator("hui-card-features-editor");
+  await features.waitFor({ state: "attached" });
+  const panel = editor.getByText("Features", { exact: true });
+  if (!(await features.isVisible()) && (await panel.count()))
+    await panel.first().click();
   await features.getByRole("button", { name: "Add feature" }).click();
   const options = page.getByRole("menuitem");
   await expect(options.first()).toBeVisible();
