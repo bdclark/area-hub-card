@@ -121,9 +121,23 @@ export const editorStyles = css`
     background: none;
     --mdc-icon-size: 20px;
   }
+  a.icon-button {
+    color: inherit;
+    cursor: pointer;
+    text-decoration: none;
+  }
   .icon-button[aria-disabled="true"] {
     opacity: 0.35;
     cursor: default;
+  }
+  .item-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .item-header .back {
+    flex: 1;
+    min-width: 0;
   }
   .back {
     display: inline-flex;

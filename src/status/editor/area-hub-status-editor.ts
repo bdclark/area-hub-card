@@ -42,6 +42,11 @@ import {
   templateFormState,
 } from "./template-editor-model";
 import { type Problem, formatProblem } from "../problems";
+import {
+  acceptItemYaml,
+  itemDocsUrl,
+  type YamlEditDetail,
+} from "./item-header";
 import { editorStyles } from "./editor-styles";
 import { narrowHass } from "../../shared/hass";
 import { editorTag } from "../registration";
@@ -132,6 +137,9 @@ export class AreaHubStatusEditor extends LitElement {
     controls: ReadonlySet<string>;
   } = { data: {}, controls: new Set() };
   private featureShown: FeatureObject = {};
+  /** The item shown as YAML, and why its last edit was not saved. */
+  private yamlIndex: number | undefined;
+  private yamlError: string | undefined;
 
   get hass(): unknown {
     return this._hass;
@@ -186,6 +194,7 @@ export class AreaHubStatusEditor extends LitElement {
       this.feature = undefined;
       this.configError = "The status feature configuration must be an object";
       this.open = undefined;
+      this.resetYaml();
       this.requestUpdate();
       return;
     }
@@ -200,12 +209,14 @@ export class AreaHubStatusEditor extends LitElement {
       this.configError = error instanceof Error ? error.message : String(error);
     }
     if (!echoed) this.open = reconcileOpenItem(this.open, featureItems(value));
+    if (!this.open) this.resetYaml();
     this.requestUpdate();
   }
 
   private commit(next: FeatureObject, open?: OpenItem): void {
     this.feature = next;
     this.open = open;
+    if (!open) this.resetYaml();
     fireConfigChanged(this, next);
     this.requestUpdate();
   }
@@ -220,6 +231,7 @@ export class AreaHubStatusEditor extends LitElement {
 
   private add(type: ItemType): void {
     if (!this.feature) return;
+    this.resetYaml();
     const { feature, index } = appendItem(this.feature, type);
     this.commit(feature, openItemAt(featureItems(feature), index));
   }
@@ -244,11 +256,41 @@ export class AreaHubStatusEditor extends LitElement {
 
   private openIndex(index: number): void {
     if (!this.feature) return;
+    this.resetYaml();
     this.open = openItemAt(featureItems(this.feature), index);
     this.requestUpdate();
   }
 
+  private resetYaml(): void {
+    this.yamlIndex = undefined;
+    this.yamlError = undefined;
+  }
+
+  private toggleYaml(index: number): void {
+    this.yamlIndex = this.yamlIndex === index ? undefined : index;
+    this.yamlError = undefined;
+    this.requestUpdate();
+  }
+
+  /** Save one item's edited YAML, ignoring text that is not a valid item. */
+  private onItemYaml(index: number, event: CustomEvent<YamlEditDetail>): void {
+    event.stopPropagation();
+    const result = acceptItemYaml(event.detail);
+    this.yamlError = "error" in result ? result.error : undefined;
+    const current = this.feature;
+    if ("error" in result || !current) {
+      this.requestUpdate();
+      return;
+    }
+    if (configValuesEqual(result.item, featureItems(current)[index])) {
+      this.requestUpdate();
+      return;
+    }
+    this.commitOpen(replaceItem(current, index, result.item));
+  }
+
   private close(): void {
+    this.resetYaml();
     this.open = undefined;
     this.requestUpdate();
   }
@@ -483,14 +525,45 @@ export class AreaHubStatusEditor extends LitElement {
     const raw = featureItems(feature)[index];
     const record = isRecord(raw) ? raw : undefined;
     const type = record?.type;
+    const asYaml = record !== undefined && this.yamlIndex === index;
     return html`<div class="stack">
-      <button class="back" type="button" @click=${() => this.close()}>
-        <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>${item.name}
-      </button>
+      <div class="item-header">
+        <button class="back" type="button" @click=${() => this.close()}>
+          <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon
+          >${item.name}
+        </button>
+        <a
+          class="icon-button"
+          href=${itemDocsUrl(type)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Documentation"
+          title="Documentation"
+        >
+          <ha-icon icon="mdi:help-circle" aria-hidden="true"></ha-icon>
+        </a>
+        ${
+          // Without the YAML editor component there is nothing to toggle to.
+          record && customElements.get("ha-yaml-editor")
+            ? html`<button
+                class="icon-button"
+                type="button"
+                aria-label=${asYaml ? "Show visual editor" : "Show code editor"}
+                title=${asYaml ? "Show visual editor" : "Show code editor"}
+                @click=${() => this.toggleYaml(index)}
+              >
+                <ha-icon
+                  icon=${asYaml ? "mdi:list-box-outline" : "mdi:code-braces"}
+                  aria-hidden="true"
+                ></ha-icon>
+              </button>`
+            : nothing
+        }
+      </div>
       ${
         // The reserved `area` type and other unusable types get no selector,
         // so their configuration stays untouched.
-        type === "entity" || type === "template"
+        !asYaml && (type === "entity" || type === "template")
           ? this.renderField(
               typeSchema[0] as FormSchemaItem,
               { type },
@@ -505,18 +578,20 @@ export class AreaHubStatusEditor extends LitElement {
             </div>`
           : nothing
       }
+      ${asYaml ? this.renderItemYaml(index, record) : nothing}
+      ${asYaml ? this.renderProblems(item.warnings) : nothing}
       ${
-        record && type === "entity"
+        !asYaml && record && type === "entity"
           ? this.renderEntityFields(feature, item, record, index)
           : nothing
       }
       ${
-        record && type === "template"
+        !asYaml && record && type === "template"
           ? this.renderTemplateFields(feature, item, record, index)
           : nothing
       }
       ${
-        record && type !== "entity" && type !== "template"
+        !asYaml && record && type !== "entity" && type !== "template"
           ? this.renderYaml(
               undefined,
               item.warnings,
@@ -534,6 +609,22 @@ export class AreaHubStatusEditor extends LitElement {
           : nothing
       }
     </div>`;
+  }
+
+  private renderItemYaml(index: number, record: Record<string, unknown>) {
+    return html`<ha-yaml-editor
+        .hass=${this._hass}
+        .defaultValue=${record}
+        @value-changed=${(event: CustomEvent<YamlEditDetail>) =>
+          this.onItemYaml(index, event)}
+      ></ha-yaml-editor>
+      ${
+        this.yamlError
+          ? html`<div class="warning" role="alert">
+              ${this.yamlError}. Changes are saved once the YAML is valid.
+            </div>`
+          : nothing
+      }`;
   }
 
   /**

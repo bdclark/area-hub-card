@@ -612,7 +612,12 @@ and dragging items are not provided; use the move buttons.
 
 The item view has the item's **Type** (Entity or Template), its problems, and the
 fields for that type: Entity, Show state as text, Active states, Text, Active,
-Icon, Name, Color, Hide when inactive, and Tap action. Automatic values appear as
+Icon, Name, Color, Hide when inactive, and Tap action. The item view's header
+also has a **Documentation** link to the section for the item's type and a
+**code editor** toggle that shows only the open item's YAML, with the item's
+warnings beneath it. Valid YAML is saved as you type; text that is invalid, or
+is not a mapping, is reported and not saved, and leaving the item discards it.
+Automatic values appear as
 placeholders or helper text and are never saved. Clearing a field removes its
 key, and the editor never writes a blank. Template fields have a live preview
 that uses the same engine as the dashboard. It says when a field renders empty

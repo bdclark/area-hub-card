@@ -1277,3 +1277,226 @@ describe("recovery", () => {
     expect((emitted.at(-1)!.items as unknown[])[1]).toBe(items[0]);
   });
 });
+
+describe("item header actions", () => {
+  type YamlEditor = HTMLElement & { defaultValue: unknown };
+  beforeEach(() => {
+    if (!customElements.get("ha-yaml-editor"))
+      customElements.define("ha-yaml-editor", class extends HTMLElement {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const toggles = (editor: Element) =>
+    root(editor).querySelectorAll(
+      'button[aria-label="Show code editor"], button[aria-label="Show visual editor"]',
+    );
+  const items = [
+    { type: "entity", entity: "light.a", extra: { keep: true } },
+    { type: "template", icon: "mdi:home" },
+  ];
+  const yamlEditor = (editor: Element) =>
+    root(editor).querySelector<YamlEditor>("ha-yaml-editor");
+  const edit = (editor: Element, detail: Record<string, unknown>) =>
+    yamlEditor(editor)!.dispatchEvent(
+      new CustomEvent("value-changed", { detail, bubbles: true }),
+    );
+  async function openItem(index: number, config = feature(items)) {
+    const mounted = await mount(config);
+    rows(mounted.editor)[index]!.click();
+    await mounted.editor.updateComplete;
+    return mounted;
+  }
+
+  it("links to the documentation for the open item's type", async () => {
+    const entity = await openItem(0);
+    const link = root(entity.editor).querySelector<HTMLAnchorElement>(
+      'a[aria-label="Documentation"]',
+    )!;
+    expect(link.href).toMatch(/#entity-items$/);
+    expect(link.target).toBe("_blank");
+    expect(link.rel).toContain("noopener");
+    document.body.replaceChildren();
+    const template = await openItem(1);
+    expect(
+      root(template.editor).querySelector<HTMLAnchorElement>(
+        'a[aria-label="Documentation"]',
+      )!.href,
+    ).toMatch(/#template-items$/);
+  });
+
+  it("toggles between the controls and only that item's YAML", async () => {
+    const { editor } = await openItem(0);
+    expect(yamlEditor(editor)).toBeNull();
+    expect(field(editor, "entity")).toBeDefined();
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    expect(yamlEditor(editor)!.defaultValue).toEqual(items[0]);
+    expect(field(editor, "entity")).toBeUndefined();
+    expect(field(editor, "type")).toBeUndefined();
+    button(editor, "Show visual editor").click();
+    await editor.updateComplete;
+    expect(yamlEditor(editor)).toBeNull();
+    expect(field(editor, "entity")).toBeDefined();
+  });
+
+  it("saves valid YAML into that item only, keeping the other items and keys", async () => {
+    const { editor, emitted } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    const edited = { type: "entity", entity: "light.b", other: 1 };
+    edit(editor, { value: edited, isValid: true });
+    await editor.updateComplete;
+    expect(emitted.at(-1)).toEqual(feature([edited, items[1]]));
+    // The item stays open in its YAML view after its own change.
+    expect(yamlEditor(editor)!.defaultValue).toEqual(edited);
+    expect(back(editor)).toBeDefined();
+  });
+
+  it("does not save an unchanged echo", async () => {
+    const { editor, emitted } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    edit(editor, { value: { ...items[0] }, isValid: true });
+    expect(emitted).toEqual([]);
+  });
+
+  it("saves nothing while the YAML is invalid, then recovers", async () => {
+    const { editor, emitted } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    edit(editor, { isValid: false, errorMsg: "Bad indentation" });
+    await editor.updateComplete;
+    expect(emitted).toEqual([]);
+    expect(root(editor).querySelector('[role="alert"]')!.textContent).toContain(
+      "Bad indentation",
+    );
+    edit(editor, { value: "just text", isValid: true });
+    await editor.updateComplete;
+    expect(emitted).toEqual([]);
+    expect(root(editor).querySelector('[role="alert"]')!.textContent).toContain(
+      "must be a mapping",
+    );
+    edit(editor, { value: { type: "template" }, isValid: true });
+    await editor.updateComplete;
+    expect(emitted.at(-1)).toEqual(feature([{ type: "template" }, items[1]]));
+    expect(root(editor).querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("returns to the controls when the item is closed and reopened", async () => {
+    const { editor } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    root(editor).querySelector<HTMLButtonElement>(".back")!.click();
+    await editor.updateComplete;
+    root(editor)
+      .querySelector<HTMLButtonElement>('button[aria-label^="Edit "]')!
+      .click();
+    await editor.updateComplete;
+    expect(yamlEditor(editor)).toBeNull();
+    expect(field(editor, "entity")).toBeDefined();
+  });
+
+  it("offers no code toggle for an item that is not a mapping", async () => {
+    const { editor } = await openItem(0, feature(["oops"]));
+    expect(
+      root(editor).querySelector('a[aria-label="Documentation"]'),
+    ).not.toBeNull();
+    expect(toggles(editor)).toHaveLength(0);
+  });
+
+  it("hides the code toggle when Home Assistant's YAML editor is unavailable", async () => {
+    vi.spyOn(customElements, "get").mockImplementation((name) =>
+      name === "ha-yaml-editor" ? undefined : HTMLElement,
+    );
+    const { editor } = await openItem(0);
+    expect(toggles(editor)).toHaveLength(0);
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the YAML view when its edit changes the item's type", async () => {
+    const { editor, emitted } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    edit(editor, {
+      value: { type: "mystery", entity: "light.a" },
+      isValid: true,
+    });
+    await editor.updateComplete;
+    expect(emitted.at(-1)).toEqual(
+      feature([{ type: "mystery", entity: "light.a" }, items[1]]),
+    );
+    expect(yamlEditor(editor)).not.toBeNull();
+    expect(
+      root(editor)
+        .querySelector<HTMLAnchorElement>('a[aria-label="Documentation"]')!
+        .href.endsWith("#item-types"),
+    ).toBe(true);
+  });
+
+  it("shows the item's warnings under the YAML", async () => {
+    const warned = [
+      { type: "entity", entity: "light.a", name_parts: "oops", tap_action: 3 },
+    ];
+    const form = await openItem(0, feature(warned));
+    const formWarnings = root(form.editor).querySelectorAll(".warning").length;
+    button(form.editor, "Show code editor").click();
+    await form.editor.updateComplete;
+    expect(formWarnings).toBeGreaterThan(0);
+    expect(
+      root(form.editor).querySelectorAll(".warning").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("rejects empty text and clears the error on toggling or closing", async () => {
+    const { editor, emitted } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    edit(editor, { value: "", isValid: true });
+    await editor.updateComplete;
+    expect(emitted).toEqual([]);
+    expect(root(editor).querySelector('[role="alert"]')).not.toBeNull();
+    button(editor, "Show visual editor").click();
+    await editor.updateComplete;
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    expect(root(editor).querySelector('[role="alert"]')).toBeNull();
+    edit(editor, { isValid: false, errorMsg: "Bad" });
+    await editor.updateComplete;
+    root(editor).querySelector<HTMLButtonElement>(".back")!.click();
+    await editor.updateComplete;
+    root(editor)
+      .querySelector<HTMLButtonElement>('button[aria-label^="Edit "]')!
+      .click();
+    await editor.updateComplete;
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    expect(root(editor).querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("leaves the YAML view when a change elsewhere closes the open item", async () => {
+    const { editor } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    editor.setConfig(feature([{ ...items[0], changed: true }, items[1]]));
+    await editor.updateComplete;
+    expect(yamlEditor(editor)).toBeNull();
+    expect(rows(editor)).toHaveLength(2);
+    // Reopening the same item starts in the controls, not the old YAML view.
+    rows(editor)[0]!.click();
+    await editor.updateComplete;
+    expect(yamlEditor(editor)).toBeNull();
+  });
+
+  it("keeps the YAML view when the editor's own change is echoed back", async () => {
+    const { editor, emitted } = await openItem(0);
+    button(editor, "Show code editor").click();
+    await editor.updateComplete;
+    edit(editor, {
+      value: { type: "entity", entity: "light.b" },
+      isValid: true,
+    });
+    await editor.updateComplete;
+    editor.setConfig(emitted.at(-1));
+    await editor.updateComplete;
+    expect(yamlEditor(editor)).not.toBeNull();
+  });
+});
