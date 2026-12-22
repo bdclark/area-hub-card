@@ -3,6 +3,7 @@ import {
   type StyleVarSchema,
   prepareStyleVars,
 } from "../shared/style-vars";
+import { validateBackgroundOpacity } from "../shared/background-opacity";
 
 const cardProperties: Readonly<Record<string, string>> = {
   "--area-hub-card-primary-font-size": "font-size",
@@ -13,18 +14,24 @@ const cardProperties: Readonly<Record<string, string>> = {
   "--area-hub-card-secondary-color": "color",
   "--area-hub-card-icon-size": "width",
   "--area-hub-card-icon-container-size": "width",
+  "--area-hub-card-icon-container-border-radius": "border-radius",
   "--area-hub-card-main-row-min-height": "min-height",
   "--area-hub-card-background": "background",
   "--area-hub-card-border-color": "border-color",
 };
 
 const cardStyleVarSchema: StyleVarSchema = {
-  known: Object.fromEntries(
-    Object.entries(cardProperties).map(([key, property]) => [
-      key,
-      { property },
-    ]),
-  ),
+  known: {
+    ...Object.fromEntries(
+      Object.entries(cardProperties).map(([key, property]) => [
+        key,
+        { property },
+      ]),
+    ),
+    "--area-hub-card-active-background-opacity": {
+      validate: validateBackgroundOpacity,
+    },
+  },
 };
 
 export function prepareCardStyleVars(

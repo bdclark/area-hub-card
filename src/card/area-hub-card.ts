@@ -93,6 +93,8 @@ export class AreaHubCard extends LitElement {
     .icon-target.actionable:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
+    }
+    .body-target.actionable:focus-visible {
       border-radius: var(--ha-border-radius-md, 4px);
     }
     .icon-target {
@@ -118,6 +120,10 @@ export class AreaHubCard extends LitElement {
       place-items: center;
       color: var(--state-icon-color);
       background: transparent;
+      border-radius: var(
+        --area-hub-card-icon-container-border-radius,
+        var(--ha-border-radius-md, 4px)
+      );
     }
     .icon-target::before {
       content: "";
@@ -167,10 +173,10 @@ export class AreaHubCard extends LitElement {
     .icon-target.active.tinted {
       background: color-mix(
         in srgb,
-        var(--area-hub-active-icon-color) 20%,
+        var(--area-hub-active-icon-color)
+          calc(var(--area-hub-card-active-background-opacity, 0.2) * 100%),
         transparent
       );
-      border-radius: var(--ha-border-radius-md, 4px);
     }
     .primary {
       display: block;

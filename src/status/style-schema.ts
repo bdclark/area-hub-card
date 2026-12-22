@@ -1,4 +1,5 @@
 import type { StyleVarRule, StyleVarSchema } from "../shared/style-vars";
+import { validateBackgroundOpacity } from "../shared/background-opacity";
 import type { StyleEntries } from "./common-fields";
 
 const prefix = "--area-hub-status-";
@@ -28,28 +29,7 @@ const featureProperties: Readonly<Record<string, string>> = {
   "--feature-border-radius": "border-radius",
 };
 
-/**
- * Browser-time substitution cannot be judged until the browser resolves it, so
- * such values are accepted, as for the card's own variables.
- */
-const hasSubstitution = (value: string) => /\b(?:var|env)\(/i.test(value);
-
-/**
- * CSS.supports("opacity", …) accepts out-of-range values and percentages, and
- * the active background multiplies the value by 100%, so only a plain number
- * from 0 through 1 is usable.
- */
-function validateOpacity(value: string): string | undefined {
-  if (hasSubstitution(value)) return undefined;
-  const text = value.trim();
-  if (/^(?:\d+\.?\d*|\.\d+)$/.test(text)) {
-    const number = Number(text);
-    if (number >= 0 && number <= 1) return undefined;
-  }
-  return "value must be a plain number from 0 through 1";
-}
-
-const opacityRule: StyleVarRule = { validate: validateOpacity };
+const opacityRule: StyleVarRule = { validate: validateBackgroundOpacity };
 
 const sharedKnown: Record<string, StyleVarRule> = {
   ...Object.fromEntries(

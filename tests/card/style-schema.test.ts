@@ -19,6 +19,11 @@ const validValues: Record<string, [string, string, string]> = {
   "--area-hub-card-secondary-color": ["color", "green", "16px"],
   "--area-hub-card-icon-size": ["width", "30px", "red"],
   "--area-hub-card-icon-container-size": ["width", "42px", "red"],
+  "--area-hub-card-icon-container-border-radius": [
+    "border-radius",
+    "50%",
+    "red",
+  ],
   "--area-hub-card-main-row-min-height": ["min-height", "64px", "red"],
   "--area-hub-card-background": [
     "background",
@@ -135,6 +140,46 @@ describe("per-card styling", () => {
       ["--feature-height", "56px"],
     ]);
     expect(result.warnings).toHaveLength(3);
+  });
+
+  it.each(["0", "1", "0.5", ".25", "1.0", "var(--tint, 0.2)", "env(tint)"])(
+    "accepts active background opacity %s",
+    (value) => {
+      const key = "--area-hub-card-active-background-opacity";
+      const result = prepareCardStyleVars({ [key]: value }).resolve({});
+      expect(result.values.get(key)).toBe(value);
+      expect(result.warnings).toEqual([]);
+    },
+  );
+
+  it.each(["1.5", "-0.1", "50%", "1e-1", "half", "0.5 0.5"])(
+    "rejects active background opacity %s",
+    (value) => {
+      const key = "--area-hub-card-active-background-opacity";
+      const result = prepareCardStyleVars({ [key]: value }).resolve({});
+      expect(result.values.has(key)).toBe(false);
+      expect(result.warnings).toEqual([
+        `style_vars["${key}"]: value must be a plain number from 0 through 1`,
+      ]);
+    },
+  );
+
+  it("removes invalid or empty opacity template results and recovers on the next valid value", () => {
+    const key = "--area-hub-card-active-background-opacity";
+    vi.mocked(renderTemplateValue).mockImplementation(
+      (hass) => hass.states["sensor.opacity"]?.state,
+    );
+    const card = new AreaHubCard();
+    card.setConfig({
+      area: "kitchen",
+      style_vars: { [key]: "{{ states('sensor.opacity') }}" },
+    });
+    for (const value of ["0.35", "2", "", "0", "1"]) {
+      card.hass = { states: { "sensor.opacity": { state: value } } };
+      expect(card.style.getPropertyValue(key)).toBe(value === "2" ? "" : value);
+    }
+    card.setConfig({ area: "kitchen" });
+    expect(card.style.getPropertyValue(key)).toBe("");
   });
 
   it("passes rendered scalars through only when their target accepts them", () => {

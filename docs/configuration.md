@@ -152,19 +152,38 @@ Supply a CSS fallback for an optional variable, for example
 `var(--room-accent, red)`. Other CSS custom properties can pass through to
 hosted features if those features use them.
 
-| CSS custom property                     | Controls                        | Home Assistant fallback                                            |
-| --------------------------------------- | ------------------------------- | ------------------------------------------------------------------ |
-| `--area-hub-card-primary-font-size`     | Primary text size               | `--ha-tile-info-primary-font-size` → `--ha-font-size-m`            |
-| `--area-hub-card-primary-font-weight`   | Primary text weight             | `--ha-tile-info-primary-font-weight` → `--ha-font-weight-medium`   |
-| `--area-hub-card-primary-color`         | Primary text color              | `--ha-tile-info-primary-color` → `--primary-text-color`            |
-| `--area-hub-card-secondary-font-size`   | Secondary text size             | `--ha-tile-info-secondary-font-size` → `--ha-font-size-s`          |
-| `--area-hub-card-secondary-font-weight` | Secondary text weight           | `--ha-tile-info-secondary-font-weight` → `--ha-font-weight-normal` |
-| `--area-hub-card-secondary-color`       | Secondary text color            | `--ha-tile-info-secondary-color` → `--primary-text-color`          |
-| `--area-hub-card-icon-size`             | Icon glyph size                 | `--mdc-icon-size` → 24 px                                          |
-| `--area-hub-card-icon-container-size`   | Visible icon container size     | `--tile-icon-size` → 36 px                                         |
-| `--area-hub-card-main-row-min-height`   | Main content row minimum height | `--row-height` → 56 px                                             |
-| `--area-hub-card-background`            | Card surface background         | `--ha-card-background` → `--card-background-color` → white         |
-| `--area-hub-card-border-color`          | Card border color               | `--ha-card-border-color` → `--divider-color` → `#e0e0e0`           |
+| CSS custom property                            | Controls                                              | Default / Home Assistant fallback                                  |
+| ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| `--area-hub-card-primary-font-size`            | Primary text size                                     | `--ha-tile-info-primary-font-size` → `--ha-font-size-m`            |
+| `--area-hub-card-primary-font-weight`          | Primary text weight                                   | `--ha-tile-info-primary-font-weight` → `--ha-font-weight-medium`   |
+| `--area-hub-card-primary-color`                | Primary text color                                    | `--ha-tile-info-primary-color` → `--primary-text-color`            |
+| `--area-hub-card-secondary-font-size`          | Secondary text size                                   | `--ha-tile-info-secondary-font-size` → `--ha-font-size-s`          |
+| `--area-hub-card-secondary-font-weight`        | Secondary text weight                                 | `--ha-tile-info-secondary-font-weight` → `--ha-font-weight-normal` |
+| `--area-hub-card-secondary-color`              | Secondary text color                                  | `--ha-tile-info-secondary-color` → `--primary-text-color`          |
+| `--area-hub-card-icon-size`                    | Icon glyph size                                       | `--mdc-icon-size` → 24 px                                          |
+| `--area-hub-card-icon-container-size`          | Visible icon container size                           | `--tile-icon-size` → 36 px                                         |
+| `--area-hub-card-icon-container-border-radius` | Icon container and its focus outline rounding         | `--ha-border-radius-md` → 4 px                                     |
+| `--area-hub-card-active-background-opacity`    | Active tint strength, a plain number from 0 through 1 | 0.2                                                                |
+| `--area-hub-card-main-row-min-height`          | Main content row minimum height                       | `--row-height` → 56 px                                             |
+| `--area-hub-card-background`                   | Card surface background                               | `--ha-card-background` → `--card-background-color` → white         |
+| `--area-hub-card-border-color`                 | Card border color                                     | `--ha-card-border-color` → `--divider-color` → `#e0e0e0`           |
+
+For a circular icon container with a lighter active tint:
+
+```yaml
+type: custom:area-hub-card
+area: kitchen
+icon_presentation: tinted
+style_vars:
+  --area-hub-card-icon-container-border-radius: "50%"
+  --area-hub-card-active-background-opacity: "0.15"
+```
+
+The radius affects the icon container independently of the card and alert badge.
+Use `50%` or `999px` for a circle, or a length such as `8px` for rounded corners.
+The opacity only affects the active background with `icon_presentation: tinted`;
+`0` makes it transparent and `1` makes it solid. Plain and inactive icons keep a
+transparent background. Both variables also work as inherited theme values.
 
 ## Area Hub Status feature
 
